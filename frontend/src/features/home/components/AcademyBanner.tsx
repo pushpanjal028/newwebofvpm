@@ -6,7 +6,7 @@ export default function AcademyBanner() {
   return (
     <section
       aria-label="VPMH Journalism Academy Admissions Open"
-      className="relative w-full bg-gradient-to-b from-slate-100/80 via-slate-50 to-slate-50 dark:from-[#030712] dark:via-[#030712] dark:to-[#030712] border-b border-slate-200/80 dark:border-white/5 pt-10 pb-6 sm:pt-10 sm:pb-8 md:pt-6 md:pb-8 px-3 sm:px-6 lg:px-8"
+      className="relative w-full bg-gradient-to-b from-slate-100/80 via-slate-50 to-slate-50 dark:from-[#030712] dark:via-[#030712] dark:to-[#030712] border-b border-slate-200/80 dark:border-white/5 py-8 sm:py-12 px-3 sm:px-6 lg:px-8"
     >
       <div className="max-w-6xl mx-auto">
         <motion.div

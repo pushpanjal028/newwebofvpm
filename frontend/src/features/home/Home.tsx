@@ -51,9 +51,6 @@ export default function Home() {
       {/* ================= VPMH JOURNALISM ACADEMY POPUP ================= */}
       <AcademyPopup />
 
-      {/* ================= VPMH JOURNALISM ACADEMY BANNER ================= */}
-      <AcademyBanner />
-
       {/* ================= HERO SECTION ================= */}
       <section className="relative min-h-[90vh] flex items-center justify-center py-20 px-4 md:px-8 border-b border-slate-200/80 dark:border-white/5">
         <div className="absolute inset-0 bg-gradient-to-b from-slate-50/60 via-slate-50/90 to-slate-50 dark:from-[#030712]/60 dark:via-[#030712]/90 dark:to-[#030712]" />
@@ -145,6 +142,9 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      {/* ================= VPMH JOURNALISM ACADEMY BANNER ================= */}
+      <AcademyBanner />
 
       {/* ================= LEADERSHIP SECTION ================= */}
       <section className="py-24 px-4 sm:px-6 lg:px-8 bg-slate-100/40 dark:bg-slate-950/40 relative border-b border-slate-200/80 dark:border-white/5">
