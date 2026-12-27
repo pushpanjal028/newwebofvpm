@@ -13,6 +13,8 @@ import Contact from "../contact/contact";
 import OurActivities from "../activities/OurActivity";
 import Tilt from "../../components/ui/Tilt";
 import GlobeCanvas from "../../components/ui/GlobeCanvas";
+import AcademyBanner from "./components/AcademyBanner";
+import AcademyPopup from "./components/AcademyPopup";
 
 export default function Home() {
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
@@ -45,7 +47,13 @@ export default function Home() {
   }, []);
 
   return (
-    <div className="overflow-hidden bg-slate-50 dark:bg-[#030712] text-slate-800 dark:text-slate-100 transition-colors duration-300">
+    <div className="overflow-x-hidden bg-slate-50 dark:bg-[#030712] text-slate-800 dark:text-slate-100 transition-colors duration-300">
+      {/* ================= VPMH JOURNALISM ACADEMY POPUP ================= */}
+      <AcademyPopup />
+
+      {/* ================= VPMH JOURNALISM ACADEMY BANNER ================= */}
+      <AcademyBanner />
+
       {/* ================= HERO SECTION ================= */}
       <section className="relative min-h-[90vh] flex items-center justify-center py-20 px-4 md:px-8 border-b border-slate-200/80 dark:border-white/5">
         <div className="absolute inset-0 bg-gradient-to-b from-slate-50/60 via-slate-50/90 to-slate-50 dark:from-[#030712]/60 dark:via-[#030712]/90 dark:to-[#030712]" />
