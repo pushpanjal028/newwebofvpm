@@ -20,9 +20,9 @@ export default function AcademyPromoCard({
 }: AcademyPromoCardProps) {
   return (
     <Link
-      to="/registration"
+      to="/academy"
       onClick={onNavigate}
-      aria-label="Apply for admission to VPMH Journalism Academy Foundation Course in Journalism"
+      aria-label="Explore VPMH Journalism Academy Foundation Course and apply for admission"
       className={`group block w-full overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 ${className}`}
     >
       {/* Original 16:9 proportions preserved without cropping */}

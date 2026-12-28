@@ -45,6 +45,7 @@ export default function Footer() {
             <div className="grid grid-cols-2 gap-2 text-sm text-slate-500 dark:text-slate-400">
               <a href="/" className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">Home</a>
               <a href="/about" className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">About Us</a>
+              <a href="/academy" className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">Academic Classes</a>
               <a href="/gallery" className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">Gallery</a>
               <a href="/registration" className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">Register</a>
               <a href="/members" className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">Members</a>

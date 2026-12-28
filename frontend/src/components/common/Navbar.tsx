@@ -118,6 +118,7 @@ export default function Navbar() {
   const navLinks = [
     { path: "/", label: "Home" },
     { path: "/about", label: "About" },
+    { path: "/academy", label: "Academic Classes" },
     { path: "/gallery", label: "Gallery" },
     { path: "/registration", label: "Registration" },
     { path: "/members", label: "Members" },
@@ -165,7 +166,7 @@ export default function Navbar() {
               <Link
                 key={link.path}
                 to={link.path}
-                className={`px-2.5 py-1.5 text-xs font-bold tracking-wide transition-all rounded-lg ${
+                className={`px-2.5 py-1.5 text-xs font-bold tracking-wide whitespace-nowrap transition-all rounded-lg ${
                   isActive(link.path)
                     ? "text-amber-600 bg-slate-900/5 border border-slate-200/80 shadow-[0_0_15px_rgba(245,158,11,0.08)]"
                     : "text-slate-655 hover:text-slate-950 hover:bg-slate-900/5"

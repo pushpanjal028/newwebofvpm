@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from "react-router-dom";
 import Layout from "@/components/common/Layout";
 import ScrollToTop from "@/components/common/ScrollToTop";
 import Home from "@/features/home/Home";
+import AcademicClasses from "@/features/academy/AcademicClasses";
 import About from "@/features/about/About";
 import Gallery from "@/features/gallery/Gallery";
 import Registration from "@/features/auth/Registration";
@@ -53,6 +54,7 @@ function App() {
       <Routes>
         {/* Public Routes */}
         <Route path="/" element={<Home />} />
+        <Route path="/academy" element={<AcademicClasses />} />
         <Route path="/about" element={<About />} />
         <Route path="/gallery" element={<Gallery />} />
         <Route path="/registration" element={<Registration />} />
