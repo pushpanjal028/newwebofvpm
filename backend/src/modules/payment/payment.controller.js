@@ -1,4 +1,4 @@
-import { submitPaymentReceiptService } from "./payment.service.js";
+import { submitPaymentReceiptService } from "@/modules/payment/payment.service";
 
 export const submitPaymentReceipt = async (req, res) => {
   try {

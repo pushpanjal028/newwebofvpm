@@ -1,5 +1,5 @@
 import express from "express";
-import adminAuth from "../../middlewares/adminAuth.js";
+import adminAuth from "@/middlewares/adminAuth";
 import {
   getAdminStats,
   getMembers,
@@ -19,7 +19,7 @@ import {
   deleteAdmin,
   getAnalytics,
   bulkPrintCards
-} from "./admin.controller.js";
+} from "@/modules/admin/admin.controller";
 
 const router = express.Router();
 

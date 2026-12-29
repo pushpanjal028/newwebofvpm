@@ -20,6 +20,7 @@ export interface IUser {
   // Auth Provider
   authProvider: AuthProvider;
   googleId?: string;
+  externalUserId?: string;
   phone?: string;
   organization?: string;
   state?: string;
@@ -83,6 +84,7 @@ const userSchema = new mongoose.Schema<IUserDocument>(
       default: AUTH_PROVIDER.LOCAL,
     },
     googleId: { type: String, unique: true, sparse: true },
+    externalUserId: { type: String, unique: true, sparse: true },
     phone: { type: String },
     organization: { type: String },
     state: { type: String },

@@ -1,2 +1,2 @@
-import adminRouter from "./admin.routes.js";
+import adminRouter from "@/modules/admin/admin.routes";
 export default adminRouter;

@@ -1,10 +1,10 @@
 import crypto from "crypto";
 import mongoose from "mongoose";
-import User from "../../models/User.js";
-import Referral from "../../models/Referral.js";
-import MemberCard from "../../models/MemberCard.js";
-import Cashback from "../../models/Cashback.js";
-import RewardConfig from "../../models/RewardConfig.js";
+import User from "@/models/User";
+import Referral from "@/models/Referral";
+import MemberCard from "@/models/MemberCard";
+import Cashback from "@/models/Cashback";
+import RewardConfig from "@/models/RewardConfig";
 
 export const getPublicMembersService = async () => {
   return await User.find({

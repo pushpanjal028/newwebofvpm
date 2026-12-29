@@ -2,15 +2,13 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
 import mongoose from "mongoose";
-import User from "../../models/User.js";
-import OTP from "../../models/OTP.js";
-import Referral from "../../models/Referral.js";
-import RegistrationAttempt from "../../models/RegistrationAttempt.js";
-import transporter from "../../config/mailer.js";
-import MemberCard from "../../models/MemberCard.js";
-import { OAuth2Client } from "google-auth-library";
-
-const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+import User from "@/models/User";
+import OTP from "@/models/OTP";
+import MemberCard from "@/models/MemberCard";
+import Referral from "@/models/Referral";
+import RegistrationAttempt from "@/models/RegistrationAttempt";
+import { emailProvider } from "@/providers/email";
+import { oauthProvider } from "@/providers/auth";
 
 export const sendOtpService = async (email) => {
   const existing = await User.findOne({ email: { $regex: new RegExp(`^${email}$`, "i") } });
@@ -29,7 +27,7 @@ export const sendOtpService = async (email) => {
   await otpRecord.save();
 
   // Send email with premium HTML layout
-  await transporter.sendMail({
+  await emailProvider.sendMail({
     from: process.env.FROM_EMAIL,
     to: email,
     subject: `Verify Your Email - Vishwa Patrakar Mahasangh`,
@@ -119,7 +117,7 @@ export const registerUserService = async ({
 
   // Send Welcome Email
   try {
-    await transporter.sendMail({
+    await emailProvider.sendMail({
       from: process.env.FROM_EMAIL,
       to: email,
       subject: "Welcome to Vishwa Patrakar Mahasangh (VPMH)",
@@ -140,7 +138,7 @@ VPMH Team`,
 
     // Notify Admin
     if (process.env.ADMIN_EMAIL) {
-      await transporter.sendMail({
+      await emailProvider.sendMail({
         from: process.env.FROM_EMAIL,
         to: process.env.ADMIN_EMAIL,
         subject: "New VPMH Member Registration",
@@ -200,7 +198,7 @@ export const submitContactFormService = async ({ from_name, from_email, message 
     throw new Error("All fields are required");
   }
 
-  await transporter.sendMail({
+  await emailProvider.sendMail({
     from: process.env.FROM_EMAIL,
     to: process.env.ADMIN_EMAIL,
     replyTo: from_email,
@@ -335,7 +333,7 @@ export const forgotPasswordSendOtpService = async (email) => {
   const otpRecord = new OTP({ email, otp });
   await otpRecord.save();
 
-  await transporter.sendMail({
+  await emailProvider.sendMail({
     from: process.env.FROM_EMAIL,
     to: email,
     subject: `Password Reset Verification Code - Vishwa Patrakar Mahasangh`,
@@ -389,7 +387,7 @@ export const resetPasswordWithOtpService = async (email, otp, newPassword) => {
   await OTP.deleteMany({ email });
 
   try {
-    await transporter.sendMail({
+    await emailProvider.sendMail({
       from: process.env.FROM_EMAIL,
       to: email,
       subject: "Password Reset Successful - Vishwa Patrakar Mahasangh",
@@ -414,7 +412,7 @@ export const sendVerificationEmailService = async (user) => {
   const verifyUrl = `${process.env.FRONTEND_URL}/verify-email?token=${token}`;
 
   try {
-    await transporter.sendMail({
+    await emailProvider.sendMail({
       from: process.env.FROM_EMAIL,
       to: user.email,
       subject: "Verify Your Email - Vishwa Patrakar Mahasangh",
@@ -606,15 +604,10 @@ export const resendVerificationEmailService = async (email) => {
 export const googleAuthService = async (token) => {
   if (!token) throw new Error("Google token is required");
 
-  // Verify the Google token
-  const ticket = await googleClient.verifyIdToken({
-    idToken: token,
-    audience: process.env.GOOGLE_CLIENT_ID,
-  });
-  const payload = ticket.getPayload();
-  if (!payload) throw new Error("Invalid Google token");
+  // Verify the Google token via OAuth provider
+  const payload = await oauthProvider.verifyGoogleIdToken(token);
 
-  const { sub: googleId, email, name, picture, email_verified } = payload;
+  const { googleId, email, name, picture, emailVerified: email_verified } = payload;
 
   let user = await User.findOne({ googleId });
 

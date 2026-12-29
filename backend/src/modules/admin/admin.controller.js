@@ -17,7 +17,7 @@ import {
   deleteAdminService,
   getAnalyticsService,
   bulkPrintCardsService
-} from "./admin.service.js";
+} from "@/modules/admin/admin.service";
 
 export const getAdminStats = async (req, res) => {
   try {

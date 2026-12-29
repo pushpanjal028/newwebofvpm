@@ -15,10 +15,10 @@ import {
   verifyEmailToken,
   resendVerificationEmail,
   googleAuth,
-} from "./auth.controller.js";
+} from "@/modules/auth/auth.controller";
 
-import auth from "../../middlewares/auth.js";
-import upload from "../../middlewares/upload.js";
+import auth from "@/middlewares/auth";
+import upload from "@/middlewares/upload";
 
 const router = express.Router();
 

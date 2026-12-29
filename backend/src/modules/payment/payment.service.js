@@ -1,5 +1,5 @@
-import PaymentAttempt from "../../models/PaymentAttempt.js";
-import User from "../../models/User.js";
+import PaymentAttempt from "@/models/PaymentAttempt";
+import User from "@/models/User";
 
 export const submitPaymentReceiptService = async (emailOrPhone, transactionId, paymentScreenshot, paymentAttemptId) => {
   if (!emailOrPhone || !transactionId) {

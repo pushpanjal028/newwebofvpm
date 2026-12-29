@@ -1,2 +1,2 @@
-import authRouter from "./auth.routes.js";
+import authRouter from "@/modules/auth/auth.routes";
 export default authRouter;

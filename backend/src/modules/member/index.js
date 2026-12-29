@@ -1,2 +1,2 @@
-import memberRouter from "./member.routes.js";
+import memberRouter from "@/modules/member/member.routes";
 export default memberRouter;

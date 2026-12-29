@@ -1,4 +1,7 @@
-import { getPaymentDetailsService, updatePaymentDetailsService } from "./paymentDetails.service.js";
+import {
+  getPaymentDetailsService,
+  updatePaymentDetailsService,
+} from "@/modules/paymentDetails/paymentDetails.service";
 
 export const getPaymentDetails = async (req, res) => {
   try {

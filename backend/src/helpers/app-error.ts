@@ -9,13 +9,21 @@ export class AppError extends Error {
   constructor(
     message: string,
     statusCode: number = status.INTERNAL_SERVER_ERROR,
-    messageCode?: string,
+    messageCodeOrOptions?: string | { cause?: unknown },
     errors?: Record<string, unknown>,
   ) {
-    super(message);
+    const options =
+      typeof messageCodeOrOptions === "object" && messageCodeOrOptions !== null
+        ? messageCodeOrOptions
+        : undefined;
+    super(message, options);
+
     this.name = "AppError";
     this.statusCode = statusCode;
-    this.messageCode = messageCode;
+    this.messageCode =
+      typeof messageCodeOrOptions === "string"
+        ? messageCodeOrOptions
+        : undefined;
     this.errors = errors;
     this.isOperational = true;
 

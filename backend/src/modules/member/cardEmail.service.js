@@ -1,5 +1,4 @@
-import transporter from "../../config/mailer.js";
-import fs from "fs";
+import { emailProvider } from "@/providers/email";
 
 export const sendCardEmail = async (memberEmail, memberName, pdfBuffer) => {
   try {
@@ -17,7 +16,7 @@ export const sendCardEmail = async (memberEmail, memberName, pdfBuffer) => {
       ]
     };
 
-    const result = await transporter.sendMail(mailOptions);
+    const result = await emailProvider.sendMail(mailOptions);
     return result;
   } catch (error) {
     console.error("❌ Error sending I-Card email:", error);

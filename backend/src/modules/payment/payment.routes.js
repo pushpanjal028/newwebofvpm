@@ -1,6 +1,6 @@
 import express from "express";
-import { submitPaymentReceipt } from "./payment.controller.js";
-import upload from "../../middlewares/upload.js";
+import { submitPaymentReceipt } from "@/modules/payment/payment.controller";
+import upload from "@/middlewares/upload";
 
 const router = express.Router();
 

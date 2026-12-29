@@ -1,2 +1,2 @@
-import uploadRouter from "./upload.routes.js";
+import uploadRouter from "@/modules/upload/upload.routes";
 export default uploadRouter;

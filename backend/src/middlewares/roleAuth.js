@@ -1,4 +1,4 @@
-import User from "../models/User.js";
+import User from "@/models/User";
 
 /**
  * Middleware to check if the admin has one of the allowed roles.

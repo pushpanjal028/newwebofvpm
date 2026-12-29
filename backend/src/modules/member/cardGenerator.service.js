@@ -1,7 +1,9 @@
-import puppeteer from 'puppeteer';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { fileStorageProvider } from "@/providers/file-storage";
+import { pdfProvider } from "@/providers/pdf";
+import { translationProvider } from "@/providers/translation";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -19,18 +21,8 @@ const getBase64Image = (filePath) => {
   return '';
 };
 
-import { generatePresignedGetUrl } from '../../utils/s3.js';
-import translate from 'google-translate-api-x';
-
 const translateToHindi = async (text) => {
-  if (!text) return '';
-  try {
-    const res = await translate(text, { from: 'en', to: 'hi' });
-    return res.text;
-  } catch (err) {
-    console.error("Translation error for text:", text, err);
-    return text; // Fallback to original text if translation fails
-  }
+  return translationProvider.translateText(text, { from: 'en', to: 'hi' });
 };
 
 export const generateCardPDF = async (memberData) => {
@@ -50,7 +42,7 @@ export const generateCardPDF = async (memberData) => {
   if (memberData.localPhotoPath && !memberData.localPhotoPath.startsWith('http')) {
     if (process.env.AWS_BUCKET_NAME) {
       try {
-        const url = await generatePresignedGetUrl(memberData.localPhotoPath);
+        const url = await fileStorageProvider.generatePresignedGetUrl(memberData.localPhotoPath);
         const response = await fetch(url);
         const arrayBuffer = await response.arrayBuffer();
         const ext = path.extname(memberData.localPhotoPath).replace('.', '') || 'png';
@@ -552,37 +544,15 @@ export const generateCardPDF = async (memberData) => {
   </html>
   `;
 
-  let browser;
   try {
-    browser = await puppeteer.launch({
-      headless: "new",
-      args: [
-        '--no-sandbox', 
-        '--disable-setuid-sandbox',
-        '--disable-dev-shm-usage',
-        '--disable-gpu',
-        '--disable-software-rasterizer',
-        '--no-zygote'
-      ]
-    });
-
-    const page = await browser.newPage();
-    await page.setContent(htmlContent, { waitUntil: 'networkidle0' });
-
-    const pdfBuffer = await page.pdf({
+    return await pdfProvider.renderHtmlToPdf(htmlContent, {
       width: '550px',
       height: '1050px',
       printBackground: true,
       margin: { top: '0px', bottom: '0px', left: '0px', right: '0px' }
     });
-
-    return pdfBuffer;
   } catch (error) {
     console.error("Error generating PDF with Puppeteer:", error);
     throw error;
-  } finally {
-    if (browser) {
-      await browser.close();
-    }
   }
 };

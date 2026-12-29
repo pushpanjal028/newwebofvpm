@@ -1,2 +1,2 @@
-import paymentRouter from "./payment.routes.js";
+import paymentRouter from "@/modules/payment/payment.routes";
 export default paymentRouter;

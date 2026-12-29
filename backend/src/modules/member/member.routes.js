@@ -1,11 +1,11 @@
 import express from "express";
-import auth from "../../middlewares/auth.js";
+import auth from "@/middlewares/auth";
 import {
   getPublicMembers,
   verifyMembershipId,
   getMemberStatus,
   getCoordinatorDashboard,
-} from "./member.controller.js";
+} from "@/modules/member/member.controller";
 
 const router = express.Router();
 

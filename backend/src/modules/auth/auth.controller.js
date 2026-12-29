@@ -13,7 +13,7 @@ import {
   verifyEmailTokenService,
   resendVerificationEmailService,
   googleAuthService,
-} from "./auth.service.js";
+} from "@/modules/auth/auth.service";
 
 export const sendOtp = async (req, res) => {
   try {

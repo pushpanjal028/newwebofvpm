@@ -3,12 +3,12 @@ import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
 import crypto from "crypto";
-import { generatePresignedPutUrl, generatePresignedGetUrl, deleteS3Object } from "../../utils/s3.js";
-import RegistrationAttempt from "../../models/RegistrationAttempt.js";
-import PaymentAttempt from "../../models/PaymentAttempt.js";
-import User from "../../models/User.js";
-import MemberCard from "../../models/MemberCard.js";
-import auth from "../../middlewares/auth.js";
+import { fileStorageProvider } from "@/providers/file-storage";
+import RegistrationAttempt from "@/models/RegistrationAttempt";
+import PaymentAttempt from "@/models/PaymentAttempt";
+import User from "@/models/User";
+import MemberCard from "@/models/MemberCard";
+import auth from "@/middlewares/auth";
 
 const router = express.Router();
 
@@ -78,11 +78,9 @@ router.post("/presigned-url", async (req, res) => {
       key = `uploads/${basename}-${uniqueSuffix}${ext}`;
     }
 
-    const uploadUrl = await generatePresignedPutUrl(key, fileType);
+    const uploadUrl = await fileStorageProvider.generatePresignedPutUrl(key, fileType);
     
-    const BUCKET_NAME = process.env.AWS_BUCKET_NAME || "";
-    const REGION = process.env.AWS_REGION || "us-east-1";
-    const publicUrl = `https://${BUCKET_NAME}.s3.${REGION}.amazonaws.com/${key}`;
+    const publicUrl = fileStorageProvider.getPublicUrl(key);
 
     res.json({ uploadUrl, key, publicUrl });
   } catch (err) {
@@ -112,9 +110,7 @@ router.post("/cleanup", async (req, res) => {
       }
 
       // Safety check: ensure no active user is referencing this file
-      const BUCKET_NAME = process.env.AWS_BUCKET_NAME || "";
-      const REGION = process.env.AWS_REGION || "us-east-1";
-      const publicUrl = `https://${BUCKET_NAME}.s3.${REGION}.amazonaws.com/${key}`;
+      const publicUrl = fileStorageProvider.getPublicUrl(key);
       
       const userRef = await User.findOne({ $or: [{ photo: publicUrl }, { documentProof: publicUrl }, { documentProofBack: publicUrl }] });
       if (userRef) {
@@ -123,7 +119,7 @@ router.post("/cleanup", async (req, res) => {
       }
 
       try {
-        await deleteS3Object(key);
+        await fileStorageProvider.deleteObject(key);
         deletedCount++;
       } catch (s3Err) {
         console.error(`❌ Failed to delete S3 object ${key}:`, s3Err);
@@ -160,9 +156,7 @@ router.post("/cleanup-payment", async (req, res) => {
       }
 
       // Safety check: ensure no active user is referencing this file
-      const BUCKET_NAME = process.env.AWS_BUCKET_NAME || "";
-      const REGION = process.env.AWS_REGION || "us-east-1";
-      const publicUrl = `https://${BUCKET_NAME}.s3.${REGION}.amazonaws.com/${key}`;
+      const publicUrl = fileStorageProvider.getPublicUrl(key);
 
       const userRef = await User.findOne({ paymentScreenshot: publicUrl });
       if (userRef) {
@@ -171,7 +165,7 @@ router.post("/cleanup-payment", async (req, res) => {
       }
 
       try {
-        await deleteS3Object(key);
+        await fileStorageProvider.deleteObject(key);
         deletedCount++;
       } catch (s3Err) {
         console.error(`❌ Failed to delete S3 object ${key}:`, s3Err);
@@ -228,7 +222,7 @@ router.get("/document-url", auth, async (req, res) => {
     }
 
     // Generate short-lived signed URL (e.g., 5 minutes = 300 seconds)
-    const signedUrl = await generatePresignedGetUrl(key, 300);
+    const signedUrl = await fileStorageProvider.generatePresignedGetUrl(key, 300);
     res.json({ signedUrl });
   } catch (err) {
     console.error("❌ Generate document URL error:", err);
@@ -302,7 +296,7 @@ router.get(/^\/view\/(.+)$/, async (req, res, next) => {
     }
 
     // Otherwise, generate temporary GET URL and redirect to S3
-    const tempGetUrl = await generatePresignedGetUrl(key);
+    const tempGetUrl = await fileStorageProvider.generatePresignedGetUrl(key);
     res.redirect(302, tempGetUrl);
   } catch (err) {
     console.error("❌ View redirect error:", err);

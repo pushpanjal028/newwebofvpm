@@ -1,7 +1,10 @@
 import express from "express";
-import { getPaymentDetails, updatePaymentDetails } from "./paymentDetails.controller.js";
-import auth from "../../middlewares/auth.js";
-import upload from "../../middlewares/upload.js";
+import {
+  getPaymentDetails,
+  updatePaymentDetails,
+} from "@/modules/paymentDetails/paymentDetails.controller";
+import auth from "@/middlewares/auth";
+import upload from "@/middlewares/upload";
 
 const router = express.Router();
 

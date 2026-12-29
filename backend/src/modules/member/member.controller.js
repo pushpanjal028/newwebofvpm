@@ -3,7 +3,7 @@ import {
   verifyMembershipIdService,
   getMemberStatusService,
   getCoordinatorDashboardService,
-} from "./member.service.js";
+} from "@/modules/member/member.service";
 
 export const getPublicMembers = async (req, res) => {
   try {

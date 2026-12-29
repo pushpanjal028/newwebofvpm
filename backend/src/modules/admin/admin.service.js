@@ -1,21 +1,21 @@
-import User from "../../models/User.js";
-import AuditLog from "../../models/AuditLog.js";
-import Referral from "../../models/Referral.js";
-import Cashback from "../../models/Cashback.js";
-import RewardConfig from "../../models/RewardConfig.js";
-import PaymentDetails from "../../models/PaymentDetails.js";
+import User from "@/models/User";
+import AuditLog from "@/models/AuditLog";
+import Referral from "@/models/Referral";
+import Cashback from "@/models/Cashback";
+import RewardConfig from "@/models/RewardConfig";
+import PaymentDetails from "@/models/PaymentDetails";
 import mongoose from "mongoose";
-import transporter from "../../config/mailer.js";
-import MemberCard from "../../models/MemberCard.js";
-import { generateCardPDF } from "../member/cardGenerator.service.js";
-import { sendCardEmail } from "../member/cardEmail.service.js";
-import { uploadBufferToS3, generatePresignedGetUrl } from "../../utils/s3.js";
+import { emailProvider } from "@/providers/email";
+import MemberCard from "@/models/MemberCard";
+import { generateCardPDF } from "@/modules/member/cardGenerator.service";
+import { sendCardEmail } from "@/modules/member/cardEmail.service";
+import { fileStorageProvider } from "@/providers/file-storage";
+import { pdfProvider } from "@/providers/pdf";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import crypto from "crypto";
 import bcrypt from "bcryptjs";
-import { PDFDocument } from 'pdf-lib';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -198,7 +198,7 @@ export const updateMemberDetailsService = async (adminUser, id, { name, phone, o
       let pdfUrl = `uploads/member_card_${user.membershipId}_${Date.now()}.pdf`;
       
       if (process.env.AWS_BUCKET_NAME) {
-        await uploadBufferToS3(pdfUrl, pdfBuffer, "application/pdf");
+        await fileStorageProvider.uploadBuffer(pdfUrl, pdfBuffer, "application/pdf");
       } else {
         const localPath = path.join(__dirname, "../../../uploads", path.basename(pdfUrl));
         const dirPath = path.dirname(localPath);
@@ -405,7 +405,7 @@ async function processReferralEligibilityHook(userId) {
   if (emailData && emailData.coordinatorEmail) {
     try {
       if (emailData.type === "CASHBACK_EARNED") {
-        await transporter.sendMail({
+        await emailProvider.sendMail({
           from: process.env.FROM_EMAIL,
           to: emailData.coordinatorEmail,
           subject: `Congratulations! You Are Eligible for ₹${emailData.amount} Cashback`,
@@ -413,7 +413,7 @@ async function processReferralEligibilityHook(userId) {
         });
       } else if (emailData.type === "REFERRAL_COUNTED") {
         const remaining = Math.max(0, emailData.threshold - emailData.eligibleCount);
-        await transporter.sendMail({
+        await emailProvider.sendMail({
           from: process.env.FROM_EMAIL,
           to: emailData.coordinatorEmail,
           subject: "Your VPMH Referral Has Been Counted",
@@ -513,7 +513,7 @@ export const verifyMembershipService = async (adminUser, id, { status, rejection
       let pdfUrl = `uploads/${pdfFilename}`;
       
       if (process.env.AWS_BUCKET_NAME) {
-        await uploadBufferToS3(pdfUrl, pdfBuffer, "application/pdf");
+        await fileStorageProvider.uploadBuffer(pdfUrl, pdfBuffer, "application/pdf");
       } else {
         const localPath = path.join(__dirname, "../../../uploads", pdfFilename);
         const dirPath = path.dirname(localPath);
@@ -687,7 +687,7 @@ export const resetMemberPasswordService = async (adminUser, id) => {
 
   // Send email with new password
   try {
-    await transporter.sendMail({
+    await emailProvider.sendMail({
       from: process.env.FROM_EMAIL,
       to: user.email,
       subject: "Your VPMH Password Has Been Reset",
@@ -854,8 +854,8 @@ export const bulkPrintCardsService = async (userIds) => {
     throw new Error("Invalid user IDs provided.");
   }
 
-  const mergedPdf = await PDFDocument.create();
-  
+  const pdfBuffers = [];
+
   for (const userId of userIds) {
     const memberCard = await MemberCard.findOne({ userId });
     if (!memberCard || !memberCard.pdfUrl) {
@@ -864,7 +864,7 @@ export const bulkPrintCardsService = async (userIds) => {
 
     let pdfBuffer;
     if (process.env.AWS_BUCKET_NAME) {
-      const url = await generatePresignedGetUrl(memberCard.pdfUrl);
+      const url = await fileStorageProvider.generatePresignedGetUrl(memberCard.pdfUrl);
       const response = await fetch(url);
       if (response.ok) {
         const arrayBuffer = await response.arrayBuffer();
@@ -878,14 +878,9 @@ export const bulkPrintCardsService = async (userIds) => {
     }
 
     if (pdfBuffer) {
-      const cardPdf = await PDFDocument.load(pdfBuffer);
-      const copiedPages = await mergedPdf.copyPages(cardPdf, cardPdf.getPageIndices());
-      copiedPages.forEach((page) => {
-        mergedPdf.addPage(page);
-      });
+      pdfBuffers.push(pdfBuffer);
     }
   }
 
-  const mergedPdfBytes = await mergedPdf.save();
-  return Buffer.from(mergedPdfBytes);
+  return await pdfProvider.mergePdfBuffers(pdfBuffers);
 };

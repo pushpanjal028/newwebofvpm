@@ -51,10 +51,21 @@ export default defineConfig({
       },
     },
     {
-      // Allow legacy JS modules during incremental migration
+      // Allow legacy JS modules during incremental migration while enforcing @/ imports
       files: ["src/**/*.js", "src/**/*.cjs"],
       rules: {
         "no-unused-vars": "off",
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                group: ["./**", "../**"],
+                message: "Use the @/ alias for imports inside src/.",
+              },
+            ],
+          },
+        ],
       },
     },
   ],

@@ -24,9 +24,16 @@ const envSchema = z.object({
   MONGO_URI: z.string().min(1).optional(),
   MONGO_URI_TEST: z.string().min(1).optional(),
 
+  // Active Provider Selectors
+  AUTH_PROVIDER: z.enum(["google", "workos"]).default("google"),
+  EMAIL_PROVIDER: z.enum(["nodemailer", "aws"]).default("nodemailer"),
+
   // Auth & Security
   JWT_SECRET: z.string().min(1, "JWT_SECRET is required"),
   GOOGLE_CLIENT_ID: z.string().optional(),
+  WORKOS_API_KEY: z.string().optional(),
+  WORKOS_CLIENT_ID: z.string().optional(),
+  WORKOS_WEBHOOK_SECRET: z.string().optional(),
 
   // URLs
   FRONTEND_URL: z.string().optional(),
@@ -36,17 +43,21 @@ const envSchema = z.object({
   ADMIN_EMAIL: z.string().optional(),
   ADMIN_PASSWORD: z.string().optional(),
 
-  // SMTP / Email
+  // SMTP / Email (Nodemailer & AWS SES)
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().positive().optional(),
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
   FROM_EMAIL: z.string().optional(),
+  SES_SENDER_EMAIL: z.string().optional(),
+  SES_TEST_EMAIL: z.string().optional(),
 
-  // AWS S3
-  AWS_REGION: z.string().optional(),
+  // AWS (S3 & SES)
+  AWS_REGION: z.string().default("ap-south-1"),
   AWS_ACCESS_KEY_ID: z.string().optional(),
   AWS_SECRET_ACCESS_KEY: z.string().optional(),
+  AWS_USER_KEY: z.string().optional(),
+  AWS_USER_SECRET: z.string().optional(),
   AWS_BUCKET_NAME: z.string().optional(),
 });
 
@@ -76,3 +87,5 @@ export const envConfig = {
   ...envData,
   DB_URI: dbUri,
 } as const;
+
+export default envConfig;

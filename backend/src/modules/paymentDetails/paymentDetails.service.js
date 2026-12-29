@@ -1,4 +1,4 @@
-import PaymentDetails from "../../models/PaymentDetails.js";
+import PaymentDetails from "@/models/PaymentDetails";
 
 export const getPaymentDetailsService = async (userId) => {
   let details = await PaymentDetails.findOne({ userId });

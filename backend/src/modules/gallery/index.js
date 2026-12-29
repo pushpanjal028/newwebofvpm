@@ -1,6 +1,6 @@
 import express from "express";
-import Gallery from "../../models/Gallery.js";
-import auth from "../../middlewares/auth.js";
+import Gallery from "@/models/Gallery";
+import auth from "@/middlewares/auth";
 
 const router = express.Router();
 
