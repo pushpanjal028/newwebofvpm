@@ -9,7 +9,7 @@ import adminRouter from "@/modules/admin/index";
 import { AuthRouter } from "@/modules/auth/index";
 import { GalleryRouter } from "@/modules/gallery/index";
 import memberRouter from "@/modules/member/index";
-import paymentRouter from "@/modules/payment/index";
+import { PaymentRouter } from "@/modules/payment/index";
 import { PaymentDetailsRouter } from "@/modules/payment-details/index";
 import { UploadRouter } from "@/modules/upload/index";
 
@@ -57,7 +57,7 @@ app.use("/api", middleware.jwtDecoder);
 
 // Mount routes
 app.use("/api/auth", new AuthRouter().router);
-app.use("/api/auth/payment", paymentRouter);
+app.use("/api/auth/payment", new PaymentRouter().router);
 app.use("/api/admin", adminRouter);
 app.use("/api/members", memberRouter);
 app.use("/api/uploads", new UploadRouter().router);

@@ -6,6 +6,7 @@ import { ERROR_CODES } from "@/constants/error-codes";
 import { MemberCard } from "@/db/models/member-card";
 import { User, type IUserDocument } from "@/db/models/user";
 import { AppError } from "@/helpers/app-error";
+import { escapeRegExp } from "@/helpers/common";
 import {
   UPLOAD_CONFIG,
   UPLOAD_RESPONSE_MESSAGES,
@@ -20,10 +21,6 @@ import { fileStorageProvider } from "@/providers/file-storage";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootUploadsDir = path.resolve(__dirname, "../../../../uploads");
-
-export function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
 export function resolveSafeLocalUploadPath(
   key: string,

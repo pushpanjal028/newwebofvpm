@@ -20,3 +20,7 @@ export function stripQueryString(url?: string): string | undefined {
   const queryIndex = url.indexOf("?");
   return queryIndex === -1 ? url : url.slice(0, queryIndex);
 }
+
+export function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}

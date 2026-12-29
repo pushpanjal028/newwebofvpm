@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { escapeRegExp } from "@/helpers/common";
 import { buildUploadObjectKey } from "@/modules/upload/helpers/attempt.helper";
-import {
-  escapeRegExp,
-  resolveSafeLocalUploadPath,
-} from "@/modules/upload/helpers/document.helper";
+import { resolveSafeLocalUploadPath } from "@/modules/upload/helpers/document.helper";
 import {
   toCleanupDTO,
   toDocumentUrlDTO,
