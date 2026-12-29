@@ -4,20 +4,24 @@ import { apiClient } from "@/lib/api";
 import { AUTH_EVENTS } from "@/lib/constants/auth";
 import { CURRENT_USER_QUERY_KEY } from "@/lib/constants/query-keys";
 import { isClient } from "@/lib/utils/is-client";
-import {
-  API_FORGOT_PASSWORD_OTP_URL,
-  API_GOOGLE_AUTH_URL,
-  API_LOGIN_URL,
-  API_RESET_PASSWORD_URL,
-} from "@/module/auth/api-routes";
 import type {
   IGoogleAuthData,
   IGoogleAuthResponse,
   ILoginData,
   ILoginRequest,
   ILoginResponse,
+  IRegisterPhase3Request,
   IResetPasswordRequest,
 } from "@/module/auth/types";
+import {
+  API_FORGOT_PASSWORD_OTP_URL,
+  API_GOOGLE_AUTH_URL,
+  API_LOGIN_URL,
+  API_REGISTER_V2_URL,
+  API_RESEND_VERIFICATION_URL,
+  API_RESET_PASSWORD_URL,
+  API_VERIFY_EMAIL_URL,
+} from "@/module/auth/utils/constants";
 import type { ApiError, ApiResponse } from "@/types/api-response";
 
 export const useLoginMutation = () => {
@@ -58,6 +62,42 @@ export const useGoogleLoginMutation = () => {
           window.dispatchEvent(new Event(AUTH_EVENTS.STORAGE));
         }
       }
+    },
+  });
+};
+
+export const useRegisterPhase3Mutation = () => {
+  return useMutation<ApiResponse<unknown>, ApiError, IRegisterPhase3Request>({
+    mutationFn: async (registrationData) => {
+      const response = await apiClient.post<ApiResponse<unknown>>(
+        API_REGISTER_V2_URL,
+        registrationData,
+      );
+      return response.data;
+    },
+  });
+};
+
+export const useVerifyEmailMutation = () => {
+  return useMutation<ApiResponse<null>, ApiError, string>({
+    mutationFn: async (token) => {
+      const response = await apiClient.post<ApiResponse<null>>(
+        API_VERIFY_EMAIL_URL,
+        { token },
+      );
+      return response.data;
+    },
+  });
+};
+
+export const useResendVerificationMutation = () => {
+  return useMutation<ApiResponse<null>, ApiError, string>({
+    mutationFn: async (email) => {
+      const response = await apiClient.post<ApiResponse<null>>(
+        API_RESEND_VERIFICATION_URL,
+        { email },
+      );
+      return response.data;
     },
   });
 };

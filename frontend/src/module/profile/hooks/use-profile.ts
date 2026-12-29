@@ -10,7 +10,8 @@ import {
 	API_DELETE_PROFILE_URL,
 	API_PROFILE_URL,
 	API_UPDATE_PROFILE_URL,
-} from "@/module/profile/api-routes";
+	PROFILE_QUERY_KEY,
+} from "@/module/profile/utils/constants";
 import type {
 	ChangePasswordRequest,
 	ProfileData,
@@ -20,7 +21,6 @@ import type {
 	TUpdateProfileResponse,
 	UpdateProfileRequest,
 } from "@/module/profile/types";
-import { PROFILE_QUERY_KEY } from "@/module/profile/utils/constants";
 import { useMenuStore } from "@/stores/menu-store";
 import type { ApiError } from "@/types/api-response";
 

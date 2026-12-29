@@ -1,57 +1,19 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
-import { getCoordinatorDashboard } from '../../api';
-import toast from 'react-hot-toast';
+import React, { useEffect } from "react";
+import toast from "react-hot-toast";
 
-interface ReferralCashbackItem {
-  _id: string;
-  threshold: number;
-  createdAt: string;
-  status: string;
-  grossAmount: number;
-  processingFee: number;
-  netAmount: number;
-  paidAt?: string;
-  paymentMethod?: string;
-  transactionId?: string;
-  rejectionReason?: string;
-}
-
-interface ReferralHistoryItem {
-  memberName: string;
-  date: string;
-  status: string;
-}
-
-interface CoordinatorDashboardState {
-  coordinatorCode: string;
-  eligibleReferrals: number;
-  threshold: number;
-  cashbackAmount: number;
-  progress: number;
-  cashbacks?: ReferralCashbackItem[];
-  history?: ReferralHistoryItem[];
-}
+import { getErrorMessage } from "@/lib/utils/get-error-message";
+import { useCoordinatorDashboardQuery } from "@/module/members/hooks/use-members";
 
 export const ReferAndEarn = () => {
-  const [dashboard, setDashboard] = useState<CoordinatorDashboardState | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { data: dashboard = null, isLoading: loading, error } = useCoordinatorDashboardQuery();
 
   useEffect(() => {
-    fetchDashboard();
-  }, []);
-
-  const fetchDashboard = async () => {
-    try {
-      const data = await getCoordinatorDashboard();
-      setDashboard(data);
-    } catch (err: unknown) {
-      toast.error((err as Error).message || 'Failed to load referral dashboard');
-    } finally {
-      setLoading(false);
+    if (error) {
+      toast.error(getErrorMessage(error, "Failed to load referral dashboard"));
     }
-  };
+  }, [error]);
 
   const handleCopyCode = () => {
     if (dashboard?.coordinatorCode) {

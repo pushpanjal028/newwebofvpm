@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Image, X, ZoomIn, Loader2 } from "lucide-react";
 import Tilt from "@/components/ui/Tilt";
-import { getPublicGalleryPhotos, getUploadUrl } from "@/api";
 import { resolveAssetSrc } from "@/lib/utils/cn";
+import { getUploadUrl } from "@/lib/utils/storage-url";
+import { useGalleryPhotosQuery } from "@/module/gallery/hooks/use-gallery";
 
 import img1 from "@/assets/uppic.jpg";
 import img2 from "@/assets/uppic.jpg2.jpg";
@@ -32,43 +33,21 @@ const defaultImages: GalleryItem[] = [
 
 export default function Gallery() {
   const [selectedImg, setSelectedImg] = useState<{ url: string; title: string } | null>(null);
-  const [dbPhotos, setDbPhotos] = useState<GalleryItem[]>([]);
-  const [loading, setLoading] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState("All");
+  const { data: apiPhotos, isLoading: loading } = useGalleryPhotosQuery();
 
-  useEffect(() => {
-    const fetchPhotos = async () => {
-      setLoading(true);
-      try {
-        const data = await getPublicGalleryPhotos();
-        if (data && data.length > 0) {
-          const mapped = data.map(
-            (item: {
-              _id?: string;
-              imageUrl?: string;
-              title?: string;
-              category?: string;
-            }) => ({
-              _id: item._id,
-              url: getUploadUrl(item.imageUrl || ""),
-              title: item.title || "",
-              category: item.category || "Events",
-            }),
-          );
-          setDbPhotos([...mapped, ...defaultImages]);
-        } else {
-          setDbPhotos(defaultImages);
-        }
-      } catch (err) {
-        console.error("❌ Failed to load gallery photos:", err);
-        setDbPhotos(defaultImages);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchPhotos();
-  }, []);
+  const dbPhotos = useMemo<GalleryItem[]>(() => {
+    if (apiPhotos && apiPhotos.length > 0) {
+      const mapped = apiPhotos.map((item) => ({
+        _id: item._id,
+        url: getUploadUrl(item.imageUrl || ""),
+        title: item.title || "",
+        category: item.category || "Events",
+      }));
+      return [...mapped, ...defaultImages];
+    }
+    return defaultImages;
+  }, [apiPhotos]);
 
 
   const displayImages = dbPhotos.filter(

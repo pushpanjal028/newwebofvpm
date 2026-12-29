@@ -1,53 +1,21 @@
 "use client";
 
-import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CheckCircle, Clock, Mail, Home, Users, Loader2, CreditCard, ShieldCheck } from "lucide-react";
 import { motion } from "framer-motion";
-import { getMemberStatus, getUploadUrl } from "@/api";
 import { routes } from "@/config/routes";
-import { getErrorMessage } from "@/lib/utils/cn";
-
-interface UserProfile {
-  name: string;
-  photo?: string;
-  organization?: string;
-  state: string;
-  city: string;
-  designation: string;
-  paymentStatus: string;
-  approvalStatus: string;
-  membershipId?: string;
-}
+import { getUploadUrl } from "@/lib/utils/storage-url";
+import { useMemberStatusQuery } from "@/module/members/hooks/use-members";
 
 export default function Success() {
   const searchParams = useSearchParams();
   const emailOrPhone = searchParams?.get("emailOrPhone") || "";
 
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [, setError] = useState("");
-
-  const fetchStatus = async () => {
-    if (!emailOrPhone) return;
-    setLoading(true);
-    setError("");
-    try {
-      const data = await getMemberStatus(emailOrPhone);
-      setProfile(data);
-    } catch (err: unknown) {
-      console.error("❌ Status lookup error:", err);
-      setError(getErrorMessage(err, "Failed to resolve your registration profile details."));
-    } finally {
-      setLoading(false);
-    }
+  const { data: profile = null, isLoading: loading, refetch } = useMemberStatusQuery(emailOrPhone);
+  const fetchStatus = () => {
+    void refetch();
   };
-
-  useEffect(() => {
-    fetchStatus();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [emailOrPhone]);
 
   return (
     <div className="py-24 bg-slate-50 dark:bg-[#030712] min-h-screen relative overflow-hidden flex items-center justify-center">

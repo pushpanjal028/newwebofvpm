@@ -36,3 +36,20 @@ export interface IResetPasswordRequest {
   otp: string;
   newPassword: string;
 }
+
+export interface IRegisterPhase3Request {
+  name: string;
+  email: string;
+  password?: string;
+  phone: string;
+  state: string;
+  city: string;
+  designation?: string;
+  photo: string;
+  documentProof: string;
+  documentProofBack: string;
+  coordinatorCode?: string;
+  attemptId: string;
+  registrationToken?: string;
+}
+

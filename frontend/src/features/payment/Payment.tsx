@@ -4,15 +4,25 @@ import React, { useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CreditCard, Shield, CheckCircle, Info, Upload, AlertCircle, Building, QrCode } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { submitPayment, getPresignedUploadUrl, uploadFileToS3, initPayment } from "@/api";
 import qrCodeImage from "@/assets/qr code.jpeg";
 import { routes } from "@/config/routes";
-import { resolveAssetSrc, getErrorMessage } from "@/lib/utils/cn";
+import {
+  useInitPaymentMutation,
+  usePresignedUploadUrlMutation,
+} from "@/hooks/use-upload";
+import { resolveAssetSrc } from "@/lib/utils/cn";
+import { getErrorMessage } from "@/lib/utils/get-error-message";
+import { uploadToSignedUrl } from "@/lib/utils/upload-to-signed-url";
+import { useSubmitPaymentMutation } from "@/module/payment/hooks/use-payment";
 
 export default function Payment() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const emailParam = searchParams?.get("email") || "";
+
+  const initPaymentMutation = useInitPaymentMutation();
+  const presignedUploadMutation = usePresignedUploadUrlMutation();
+  const submitPaymentMutation = useSubmitPaymentMutation();
 
   const [emailOrPhone, setEmailOrPhone] = useState(emailParam);
   const [transactionId, setTransactionId] = useState("");
@@ -75,14 +85,18 @@ export default function Payment() {
       try {
         let currentAttemptId = paymentAttemptId;
         if (!currentAttemptId) {
-          const { paymentAttemptId: newAttemptId } = await initPayment();
+          const { paymentAttemptId: newAttemptId } = await initPaymentMutation.mutateAsync();
           currentAttemptId = newAttemptId;
           setPaymentAttemptId(newAttemptId);
         }
 
-        const presigned = await getPresignedUploadUrl(file.name, file.type, undefined, currentAttemptId);
-        await uploadFileToS3(presigned.uploadUrl, file);
-        
+        const presigned = await presignedUploadMutation.mutateAsync({
+          filename: file.name,
+          fileType: file.type,
+          paymentAttemptId: currentAttemptId,
+        });
+        await uploadToSignedUrl(presigned.uploadUrl, file);
+
         setScreenshotKey(presigned.key);
         setScreenshotName(file.name);
       } catch (err: unknown) {
@@ -136,7 +150,7 @@ export default function Payment() {
         paymentAttemptId,
       };
 
-      await submitPayment(payload);
+      await submitPaymentMutation.mutateAsync(payload);
       setSuccess(true);
 
       // Clear draft on success

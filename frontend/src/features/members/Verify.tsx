@@ -1,51 +1,26 @@
 "use client";
 
-import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ShieldCheck, AlertTriangle, Loader2, Award, Calendar, MapPin, Building, Briefcase } from "lucide-react";
 import { motion } from "framer-motion";
-import { getPublicVerification, getUploadUrl } from "@/api";
 import Logo from "@/assets/logo perfect.png";
 import { routes } from "@/config/routes";
-import { resolveAssetSrc, getErrorMessage } from "@/lib/utils/cn";
-
-interface VerifyDetails {
-  name: string;
-  photo?: string;
-  organization?: string;
-  state: string;
-  city: string;
-  designation: string;
-  membershipId: string;
-  approvalStatus: string;
-  issueDate?: string;
-  expiryDate?: string;
-}
+import { resolveAssetSrc } from "@/lib/utils/cn";
+import { getErrorMessage } from "@/lib/utils/get-error-message";
+import { getUploadUrl } from "@/lib/utils/storage-url";
+import { useMemberVerificationQuery } from "@/module/members/hooks/use-members";
 
 export default function Verify() {
   const { membershipId } = useParams<{ membershipId: string }>();
-  const [member, setMember] = useState<VerifyDetails | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    const performLookup = async () => {
-      if (!membershipId) return;
-      setLoading(true);
-      setError("");
-      try {
-        const data = await getPublicVerification(membershipId);
-        setMember(data);
-      } catch (err: unknown) {
-        console.error("❌ Verification lookup error:", err);
-        setError(getErrorMessage(err, "Invalid Membership ID or unapproved correspondent account."));
-      } finally {
-        setLoading(false);
-      }
-    };
-    performLookup();
-  }, [membershipId]);
+  const {
+    data: member = null,
+    isLoading: loading,
+    error: queryError,
+  } = useMemberVerificationQuery(membershipId ?? "");
+  const error = queryError
+    ? getErrorMessage(queryError, "Invalid Membership ID or unapproved correspondent account.")
+    : "";
 
   const formatDate = (dateStr?: string) => {
     if (!dateStr) return "N/A";

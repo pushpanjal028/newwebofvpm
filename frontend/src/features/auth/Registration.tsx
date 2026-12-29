@@ -4,15 +4,30 @@ import React, { useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { UserPlus, User, Mail, Phone, Map, Key, Image, FileText, Briefcase, ArrowRight, ShieldCheck, AlertCircle, Loader2, CheckCircle2, Eye, EyeOff } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { registerUserPhase3, initRegistration, getPresignedUploadUrl, uploadFileToS3, googleLogin } from "@/api";
 import { routes } from "@/config/routes";
+import {
+  useInitRegistrationMutation,
+  usePresignedUploadUrlMutation,
+} from "@/hooks/use-upload";
 import { AUTH_STORAGE_KEYS } from "@/lib/constants/auth";
-import { getErrorMessage } from "@/lib/utils/cn";
+import { getErrorMessage } from "@/lib/utils/get-error-message";
+import { uploadToSignedUrl } from "@/lib/utils/upload-to-signed-url";
+import {
+  useGoogleLoginMutation,
+  useRegisterPhase3Mutation,
+} from "@/module/auth/hooks/use-auth";
+import { useMenuStore } from "@/stores/menu-store";
 import { GoogleLogin, CredentialResponse } from '@react-oauth/google';
 
 export default function Registration() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const setMenuForUser = useMenuStore((state) => state.setMenuForUser);
+
+  const initRegistrationMutation = useInitRegistrationMutation();
+  const presignedUploadMutation = usePresignedUploadUrlMutation();
+  const registerPhase3Mutation = useRegisterPhase3Mutation();
+  const googleLoginMutation = useGoogleLoginMutation();
 
   const [isGoogleRegistration, setIsGoogleRegistration] = useState(false);
   const [registrationToken, setRegistrationToken] = useState<string | null>(null);
@@ -150,14 +165,18 @@ export default function Registration() {
       try {
         let currentAttemptId = attemptId;
         if (!currentAttemptId) {
-          const res = await initRegistration();
+          const res = await initRegistrationMutation.mutateAsync();
           currentAttemptId = res.attemptId;
           setAttemptId(res.attemptId);
         }
 
-        const presigned = await getPresignedUploadUrl(file.name, file.type, currentAttemptId ?? undefined);
-        await uploadFileToS3(presigned.uploadUrl, file);
-        
+        const presigned = await presignedUploadMutation.mutateAsync({
+          filename: file.name,
+          fileType: file.type,
+          attemptId: currentAttemptId ?? undefined,
+        });
+        await uploadToSignedUrl(presigned.uploadUrl, file);
+
         setPhotoKey(presigned.key);
         setPhotoName(file.name);
       } catch (err: unknown) {
@@ -177,14 +196,18 @@ export default function Registration() {
       try {
         let currentAttemptId = attemptId;
         if (!currentAttemptId) {
-          const res = await initRegistration();
+          const res = await initRegistrationMutation.mutateAsync();
           currentAttemptId = res.attemptId;
           setAttemptId(res.attemptId);
         }
 
-        const presigned = await getPresignedUploadUrl(file.name, file.type, currentAttemptId ?? undefined);
-        await uploadFileToS3(presigned.uploadUrl, file);
-        
+        const presigned = await presignedUploadMutation.mutateAsync({
+          filename: file.name,
+          fileType: file.type,
+          attemptId: currentAttemptId ?? undefined,
+        });
+        await uploadToSignedUrl(presigned.uploadUrl, file);
+
         setDocumentProofKey(presigned.key);
         setDocumentProofName(file.name);
       } catch (err: unknown) {
@@ -204,14 +227,18 @@ export default function Registration() {
       try {
         let currentAttemptId = attemptId;
         if (!currentAttemptId) {
-          const res = await initRegistration();
+          const res = await initRegistrationMutation.mutateAsync();
           currentAttemptId = res.attemptId;
           setAttemptId(res.attemptId);
         }
 
-        const presigned = await getPresignedUploadUrl(file.name, file.type, currentAttemptId ?? undefined);
-        await uploadFileToS3(presigned.uploadUrl, file);
-        
+        const presigned = await presignedUploadMutation.mutateAsync({
+          filename: file.name,
+          fileType: file.type,
+          attemptId: currentAttemptId ?? undefined,
+        });
+        await uploadToSignedUrl(presigned.uploadUrl, file);
+
         setDocumentProofBackKey(presigned.key);
         setDocumentProofBackName(file.name);
       } catch (err: unknown) {
@@ -275,7 +302,7 @@ export default function Registration() {
         registrationToken: registrationToken || undefined,
       };
 
-      await registerUserPhase3(payload);
+      await registerPhase3Mutation.mutateAsync(payload);
       setSuccess(true);
 
       // Clear draft on success
@@ -300,7 +327,7 @@ export default function Registration() {
     setError("");
 
     try {
-      const data = await googleLogin(credentialResponse.credential);
+      const data = await googleLoginMutation.mutateAsync(credentialResponse.credential);
       if (data.isNewUser) {
         setIsGoogleRegistration(true);
         setRegistrationToken(data.registrationToken);
@@ -312,17 +339,10 @@ export default function Registration() {
         return;
       }
 
-      window.dispatchEvent(new Event("storage"));
-
-      // Direct to dashboard (since account is created)
-      if (data.user?.isAdmin) {
-        router.push(routes.admin.dashboard);
-      } else {
-        router.push(routes.account.dashboard);
-      }
+      router.push(setMenuForUser(data.user).defaultRedirectUrl);
     } catch (err: unknown) {
       console.error("❌ Google authentication error:", err);
-      setError((err as Error).message || "Google authentication failed. Please try again.");
+      setError(getErrorMessage(err, "Google authentication failed. Please try again."));
     } finally {
       setLoading(false);
     }

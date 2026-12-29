@@ -4,12 +4,14 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
-import { verifyEmailToken } from "@/api";
 import { routes } from "@/config/routes";
+import { getErrorMessage } from "@/lib/utils/get-error-message";
+import { useVerifyEmailMutation } from "@/module/auth/hooks/use-auth";
 
 function VerifyEmailContent() {
   const searchParams = useSearchParams();
   const token = searchParams?.get("token") || "";
+  const { mutateAsync: verifyEmail } = useVerifyEmailMutation();
   const [status, setStatus] = useState<"loading" | "success" | "error">(
     token ? "loading" : "error",
   );
@@ -19,7 +21,7 @@ function VerifyEmailContent() {
 
   useEffect(() => {
     if (!token) return;
-    verifyEmailToken(token)
+    verifyEmail(token)
       .then((res) => {
         setStatus("success");
         setMessage(
@@ -29,11 +31,10 @@ function VerifyEmailContent() {
       .catch((err: unknown) => {
         setStatus("error");
         setMessage(
-          (err as Error).message ||
-            "Verification link is invalid or has expired.",
+          getErrorMessage(err, "Verification link is invalid or has expired."),
         );
       });
-  }, [token]);
+  }, [token, verifyEmail]);
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 py-24">

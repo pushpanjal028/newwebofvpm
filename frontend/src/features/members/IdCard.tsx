@@ -1,38 +1,37 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { AlertCircle, Loader2, ArrowLeft, Calendar, Download } from "lucide-react";
-import { getPublicVerification, getUploadUrl } from "@/api";
 import { routes } from "@/config/routes";
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { getErrorMessage } from "@/lib/utils/cn";
-
-interface MemberDetails {
-  name: string;
-  photo?: string;
-  organization?: string;
-  state: string;
-  city: string;
-  designation: string;
-  membershipId: string;
-  approvalStatus: string;
-  issueDate?: string;
-  expiryDate?: string;
-  memberCard?: {
-    pdfUrl: string;
-  };
-}
+import { getErrorMessage } from "@/lib/utils/get-error-message";
+import { getUploadUrl } from "@/lib/utils/storage-url";
+import { useMemberVerificationQuery } from "@/module/members/hooks/use-members";
 
 export default function IdCard() {
   const router = useRouter();
   const params = useParams<{ membershipId: string }>();
-  const membershipId = params?.membershipId;
+  const membershipId = params?.membershipId ?? "";
   const { data: currentUserData, isLoading: userLoading, isError: userError } = useCurrentUser();
-  const [member, setMember] = useState<MemberDetails | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const canViewCard = Boolean(
+    currentUserData &&
+      (currentUserData.isAdmin || currentUserData.membershipId === membershipId),
+  );
+  const {
+    data: member = null,
+    isLoading: memberLoading,
+    error: memberError,
+  } = useMemberVerificationQuery(membershipId, canViewCard);
+
+  const loading = userLoading || (canViewCard && memberLoading);
+  const error = memberError
+    ? getErrorMessage(
+        memberError,
+        "Failed to load identity card details. Card may be invalid or pending approval.",
+      )
+    : "";
 
   useEffect(() => {
     if (userLoading) return;
@@ -42,24 +41,7 @@ export default function IdCard() {
     }
     if (!currentUserData.isAdmin && currentUserData.membershipId !== membershipId) {
       router.push(routes.account.dashboard);
-      return;
     }
-
-    const fetchMemberCard = async () => {
-      if (!membershipId) return;
-      setLoading(true);
-      setError("");
-      try {
-        const data = await getPublicVerification(membershipId);
-        setMember(data);
-      } catch (err: unknown) {
-        console.error("❌ Card fetch error:", err);
-        setError(getErrorMessage(err, "Failed to load identity card details. Card may be invalid or pending approval."));
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchMemberCard();
   }, [currentUserData, membershipId, router, userError, userLoading]);
 
   return (

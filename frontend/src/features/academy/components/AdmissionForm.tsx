@@ -3,8 +3,9 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { AlertCircle, CheckCircle2, CreditCard, FileCheck2, Loader2, Send } from "lucide-react";
-import { submitContact } from "@/api";
 import { routes } from "@/config/routes";
+import { getErrorMessage } from "@/lib/utils/get-error-message";
+import { useSubmitContactMutation } from "@/module/contact/hooks/use-contact";
 
 interface AdmissionFormState {
   fullName: string;
@@ -38,10 +39,11 @@ const INITIAL_FORM: AdmissionFormState = {
 
 /** Interactive Admission Application Form matching VPMH Journalism Academy brochure fields. */
 export default function AdmissionForm() {
+  const submitContactMutation = useSubmitContactMutation();
   const [form, setForm] = useState<AdmissionFormState>(INITIAL_FORM);
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const loading = submitContactMutation.isPending;
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
@@ -64,7 +66,6 @@ export default function AdmissionForm() {
       return;
     }
 
-    setLoading(true);
     try {
       const formattedMessage = [
         "=== VPMH JOURNALISM ACADEMY — ADMISSION APPLICATION ===",
@@ -83,7 +84,7 @@ export default function AdmissionForm() {
         `   Application Date: ${form.applicationDate || "Not provided"}`,
       ].join("\n");
 
-      await submitContact({
+      await submitContactMutation.mutateAsync({
         from_name: `${form.fullName.trim()} (Academy Admission)`,
         from_email: form.email.trim() || `${form.mobile.trim()}@academy-applicant.vpmh`,
         message: formattedMessage,
@@ -91,10 +92,7 @@ export default function AdmissionForm() {
 
       setSubmitted(true);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Failed to submit application. Please try again.";
-      setError(message);
-    } finally {
-      setLoading(false);
+      setError(getErrorMessage(err, "Failed to submit application. Please try again."));
     }
   };
 

@@ -1,30 +1,18 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { Users, ShieldCheck, Loader2, Search, MapPin, Building, CreditCard } from "lucide-react";
 import { motion } from "framer-motion";
 import Tilt from "@/components/ui/Tilt";
-import { getPublicMembers, getUploadUrl } from "@/api";
 import { routes } from "@/config/routes";
-import { getErrorMessage } from "@/lib/utils/cn";
-
-interface Member {
-  _id: string;
-  name: string;
-  photo?: string;
-  organization?: string;
-  state: string;
-  city: string;
-  designation: string;
-  membershipId: string;
-  approvalStatus: string;
-}
+import { getErrorMessage } from "@/lib/utils/get-error-message";
+import { getUploadUrl } from "@/lib/utils/storage-url";
+import { usePublicMembersQuery } from "@/module/members/hooks/use-members";
 
 export default function Members() {
-  const [members, setMembers] = useState<Member[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const { data: members = [], isLoading: loading, error: queryError, refetch } = usePublicMembersQuery();
+  const error = queryError ? getErrorMessage(queryError, "Failed to fetch directory from the server.") : "";
 
   // Filter states
   const [searchName, setSearchName] = useState("");
@@ -32,23 +20,9 @@ export default function Members() {
   const [searchState, setSearchState] = useState("");
   const [searchCity, setSearchCity] = useState("");
 
-  const fetchMembersList = async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const data = await getPublicMembers();
-      setMembers(data);
-    } catch (err: unknown) {
-      console.error("❌ Error fetching members:", err);
-      setError(getErrorMessage(err, "Failed to fetch directory from the server."));
-    } finally {
-      setLoading(false);
-    }
+  const fetchMembersList = () => {
+    void refetch();
   };
-
-  useEffect(() => {
-    fetchMembersList();
-  }, []);
 
   // Filtering logic
   const filteredMembers = members.filter((member) => {

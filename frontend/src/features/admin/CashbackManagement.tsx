@@ -1,83 +1,47 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
-import { getCashbacks, updateCashbackStatus } from '../../api';
-import { getUploadUrl } from '../../api/client';
-import toast from 'react-hot-toast';
+import React, { useEffect, useState } from "react";
+import toast from "react-hot-toast";
 
-interface CashbackCoordinator {
-  name?: string;
-  phone?: string;
-}
-
-interface CashbackPaymentDetails {
-  accountHolderName?: string;
-  bankName?: string;
-  accountNumber?: string;
-  IFSC?: string;
-  UPI?: string;
-  qrCodeReference?: string;
-}
-
-interface CashbackReferredMember {
-  name?: string;
-  membershipId?: string;
-  date: string;
-}
-
-interface AdminCashbackItem {
-  _id: string;
-  coordinatorId?: CashbackCoordinator | null;
-  grossAmount: number;
-  processingFee: number;
-  netAmount: number;
-  threshold: number;
-  status: string;
-  createdAt: string;
-  rejectionReason?: string;
-  paymentMethod?: string;
-  transactionId?: string;
-  adminNotes?: string;
-  paymentDetails?: CashbackPaymentDetails | null;
-  referredMembers?: CashbackReferredMember[];
-}
+import { getErrorMessage } from "@/lib/utils/get-error-message";
+import { getUploadUrl } from "@/lib/utils/storage-url";
+import {
+  useAdminCashbacksQuery,
+  useUpdateCashbackStatusMutation,
+} from "@/module/admin/hooks/use-admin";
+import type { IAdminCashbackItem } from "@/module/admin/types";
 
 export const CashbackManagement = () => {
-  const [cashbacks, setCashbacks] = useState<AdminCashbackItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedCashback, setSelectedCashback] = useState<AdminCashbackItem | null>(null);
+  const {
+    data: cashbacks = [],
+    isLoading: loading,
+    error: cashbacksError,
+  } = useAdminCashbacksQuery();
+  const updateCashbackStatusMutation = useUpdateCashbackStatusMutation();
+
+  const [selectedCashback, setSelectedCashback] = useState<IAdminCashbackItem | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [actionLoading, setActionLoading] = useState(false);
 
   // Form State
-  const [status, setStatus] = useState('');
-  const [rejectionReason, setRejectionReason] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState('');
-  const [transactionId, setTransactionId] = useState('');
-  const [adminNotes, setAdminNotes] = useState('');
+  const [status, setStatus] = useState("");
+  const [rejectionReason, setRejectionReason] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("");
+  const [transactionId, setTransactionId] = useState("");
+  const [adminNotes, setAdminNotes] = useState("");
 
   useEffect(() => {
-    fetchCashbacks();
-  }, []);
-
-  const fetchCashbacks = async () => {
-    try {
-      const data = await getCashbacks();
-      setCashbacks(data);
-    } catch (err: unknown) {
-      toast.error((err as Error).message || 'Failed to fetch cashbacks');
-    } finally {
-      setLoading(false);
+    if (cashbacksError) {
+      toast.error(getErrorMessage(cashbacksError, "Failed to fetch cashbacks"));
     }
-  };
+  }, [cashbacksError]);
 
-  const handleOpenModal = (cashback: AdminCashbackItem) => {
+  const handleOpenModal = (cashback: IAdminCashbackItem) => {
     setSelectedCashback(cashback);
     setStatus(cashback.status);
-    setRejectionReason(cashback.rejectionReason || '');
-    setPaymentMethod(cashback.paymentMethod || '');
-    setTransactionId(cashback.transactionId || '');
-    setAdminNotes(cashback.adminNotes || '');
+    setRejectionReason(cashback.rejectionReason || "");
+    setPaymentMethod(cashback.paymentMethod || "");
+    setTransactionId(cashback.transactionId || "");
+    setAdminNotes(cashback.adminNotes || "");
     setIsModalOpen(true);
   };
 
@@ -89,25 +53,24 @@ export const CashbackManagement = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCashback) return;
-    setActionLoading(true);
     try {
-      await updateCashbackStatus(selectedCashback._id, {
+      await updateCashbackStatusMutation.mutateAsync({
+        cashbackId: selectedCashback._id,
         status,
-        rejectionReason: status === 'rejected' ? rejectionReason : undefined,
-        paymentMethod: status === 'paid' ? paymentMethod : undefined,
-        transactionId: status === 'paid' ? transactionId : undefined,
+        rejectionReason: status === "rejected" ? rejectionReason : undefined,
+        paymentMethod: status === "paid" ? paymentMethod : undefined,
+        transactionId: status === "paid" ? transactionId : undefined,
         adminNotes,
-        paidAmount: status === 'paid' ? selectedCashback.netAmount : undefined,
+        paidAmount: status === "paid" ? selectedCashback.netAmount : undefined,
       });
-      toast.success('Cashback status updated successfully');
-      fetchCashbacks();
+      toast.success("Cashback status updated successfully");
       handleCloseModal();
     } catch (err: unknown) {
-      toast.error((err as Error).message || 'Failed to update cashback status');
-    } finally {
-      setActionLoading(false);
+      toast.error(getErrorMessage(err, "Failed to update cashback status"));
     }
   };
+
+  const actionLoading = updateCashbackStatusMutation.isPending;
 
   if (loading) return <div className="animate-pulse h-64 bg-gray-100 rounded-xl"></div>;
 

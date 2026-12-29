@@ -24,18 +24,18 @@ import {
 	X,
 } from "lucide-react";
 
-import {
-	fetchSecureDocumentUrl,
-	getPresignedUploadUrl,
-	getUploadUrl,
-	uploadFileToS3,
-} from "@/api";
 import ProtectedImage from "@/components/common/ProtectedImage";
 import { routes } from "@/config/routes";
 import { PaymentDetailsForm } from "@/features/dashboard/PaymentDetailsForm";
 import { ReferAndEarn } from "@/features/dashboard/ReferAndEarn";
 import { useSignOut } from "@/hooks/use-sign-out";
+import {
+	fetchSecureDocumentUrl,
+	usePresignedUploadUrlMutation,
+} from "@/hooks/use-upload";
 import { getErrorMessage } from "@/lib/utils/get-error-message";
+import { getUploadUrl } from "@/lib/utils/storage-url";
+import { uploadToSignedUrl } from "@/lib/utils/upload-to-signed-url";
 import {
 	useChangePasswordMutation,
 	useDeleteProfileMutation,
@@ -65,6 +65,7 @@ export default function MemberDashboard() {
 	const updateProfile = useUpdateProfileMutation();
 	const changePassword = useChangePasswordMutation();
 	const deleteProfile = useDeleteProfileMutation();
+	const presignedUploadMutation = usePresignedUploadUrlMutation();
 
 	const profile = profileQuery.data ?? null;
 	const { signOut } = useSignOut(routes.auth.login);
@@ -173,20 +174,29 @@ export default function MemberDashboard() {
 			let docBackKey = profile?.documentProofBack;
 
 			if (newPhotoFile) {
-				const photoPresigned = await getPresignedUploadUrl(newPhotoFile.name, newPhotoFile.type);
-				await uploadFileToS3(photoPresigned.uploadUrl, newPhotoFile);
+				const photoPresigned = await presignedUploadMutation.mutateAsync({
+					filename: newPhotoFile.name,
+					fileType: newPhotoFile.type,
+				});
+				await uploadToSignedUrl(photoPresigned.uploadUrl, newPhotoFile);
 				photoKey = photoPresigned.key;
 			}
 
 			if (newDocFile) {
-				const docPresigned = await getPresignedUploadUrl(newDocFile.name, newDocFile.type);
-				await uploadFileToS3(docPresigned.uploadUrl, newDocFile);
+				const docPresigned = await presignedUploadMutation.mutateAsync({
+					filename: newDocFile.name,
+					fileType: newDocFile.type,
+				});
+				await uploadToSignedUrl(docPresigned.uploadUrl, newDocFile);
 				docKey = docPresigned.key;
 			}
 
 			if (newDocBackFile) {
-				const docBackPresigned = await getPresignedUploadUrl(newDocBackFile.name, newDocBackFile.type);
-				await uploadFileToS3(docBackPresigned.uploadUrl, newDocBackFile);
+				const docBackPresigned = await presignedUploadMutation.mutateAsync({
+					filename: newDocBackFile.name,
+					fileType: newDocBackFile.type,
+				});
+				await uploadToSignedUrl(docBackPresigned.uploadUrl, newDocBackFile);
 				docBackKey = docBackPresigned.key;
 			}
 
@@ -222,8 +232,11 @@ export default function MemberDashboard() {
 		setSuccess("");
 
 		try {
-			const presigned = await getPresignedUploadUrl(paymentReceiptFile.name, paymentReceiptFile.type);
-			await uploadFileToS3(presigned.uploadUrl, paymentReceiptFile);
+			const presigned = await presignedUploadMutation.mutateAsync({
+				filename: paymentReceiptFile.name,
+				fileType: paymentReceiptFile.type,
+			});
+			await uploadToSignedUrl(presigned.uploadUrl, paymentReceiptFile);
 
 			await updateProfile.mutateAsync({
 				paymentScreenshot: presigned.key,

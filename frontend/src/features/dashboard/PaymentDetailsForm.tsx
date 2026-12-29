@@ -1,24 +1,26 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
-import { getPaymentDetails, updatePaymentDetails, getPresignedUploadUrl, uploadFileToS3 } from '../../api';
-import toast from 'react-hot-toast';
-import { getUploadUrl } from '../../api/client';
+import React, { useState, useEffect } from "react";
+import toast from "react-hot-toast";
 
-interface PaymentDetailsRecord {
-  accountHolderName?: string;
-  bankName?: string;
-  accountNumber?: string;
-  IFSC?: string;
-  UPI?: string;
-  qrCodeReference?: string;
-  verificationStatus?: string;
-}
+import { usePresignedUploadUrlMutation } from "@/hooks/use-upload";
+import { getErrorMessage } from "@/lib/utils/get-error-message";
+import { getUploadUrl } from "@/lib/utils/storage-url";
+import { uploadToSignedUrl } from "@/lib/utils/upload-to-signed-url";
+import {
+  usePaymentDetailsQuery,
+  useUpdatePaymentDetailsMutation,
+} from "@/module/payment-details/hooks/use-payment-details";
 
 export const PaymentDetailsForm = () => {
-  const [loading, setLoading] = useState(true);
+  const {
+    data: details = null,
+    isLoading: loading,
+    error: detailsError,
+  } = usePaymentDetailsQuery();
+  const updatePaymentDetailsMutation = useUpdatePaymentDetailsMutation();
+  const presignedUploadMutation = usePresignedUploadUrlMutation();
   const [submitting, setSubmitting] = useState(false);
-  const [details, setDetails] = useState<PaymentDetailsRecord | null>(null);
 
   const [formData, setFormData] = useState({
     accountHolderName: '',
@@ -33,32 +35,26 @@ export const PaymentDetailsForm = () => {
   const [qrPreview, setQrPreview] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchDetails();
-  }, []);
-
-  const fetchDetails = async () => {
-    try {
-      const data = await getPaymentDetails();
-      setDetails(data);
-      if (data) {
-        setFormData({
-          accountHolderName: data.accountHolderName || '',
-          bankName: data.bankName || '',
-          accountNumber: data.accountNumber || '',
-          confirmAccountNumber: data.accountNumber || '',
-          IFSC: data.IFSC || '',
-          UPI: data.UPI || '',
-        });
-        if (data.qrCodeReference) {
-          setQrPreview(getUploadUrl(data.qrCodeReference));
-        }
-      }
-    } catch (err: unknown) {
-      toast.error((err as Error).message || 'Failed to load payment details');
-    } finally {
-      setLoading(false);
+    if (detailsError) {
+      toast.error(getErrorMessage(detailsError, "Failed to load payment details"));
     }
-  };
+  }, [detailsError]);
+
+  useEffect(() => {
+    if (details) {
+      setFormData({
+        accountHolderName: details.accountHolderName || '',
+        bankName: details.bankName || '',
+        accountNumber: details.accountNumber || '',
+        confirmAccountNumber: details.accountNumber || '',
+        IFSC: details.IFSC || '',
+        UPI: details.UPI || '',
+      });
+      if (details.qrCodeReference) {
+        setQrPreview(getUploadUrl(details.qrCodeReference));
+      }
+    }
+  }, [details]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -90,8 +86,11 @@ export const PaymentDetailsForm = () => {
 
       if (qrCodeFile) {
         toast.loading("Uploading QR Code...", { id: "qrUpload" });
-        const { uploadUrl, key } = await getPresignedUploadUrl(qrCodeFile.name, qrCodeFile.type);
-        await uploadFileToS3(uploadUrl, qrCodeFile);
+        const { uploadUrl, key } = await presignedUploadMutation.mutateAsync({
+          filename: qrCodeFile.name,
+          fileType: qrCodeFile.type,
+        });
+        await uploadToSignedUrl(uploadUrl, qrCodeFile);
         finalQrCodeReference = key;
         toast.dismiss("qrUpload");
       } else if (!qrPreview && details?.qrCodeReference) {
@@ -103,11 +102,10 @@ export const PaymentDetailsForm = () => {
         qrCodeReference: finalQrCodeReference,
       };
 
-      await updatePaymentDetails(payload);
+      await updatePaymentDetailsMutation.mutateAsync(payload);
       toast.success('Payment details updated successfully');
-      fetchDetails(); // refresh status
     } catch (err: unknown) {
-      toast.error((err as Error).message || 'Failed to update payment details');
+      toast.error(getErrorMessage(err, 'Failed to update payment details'));
     } finally {
       setSubmitting(false);
     }

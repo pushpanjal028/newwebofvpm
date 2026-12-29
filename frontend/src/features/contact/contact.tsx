@@ -1,19 +1,20 @@
 "use client";
 
 import React, { useState } from "react";
-import { getErrorMessage } from "@/lib/utils/cn";
+import { getErrorMessage } from "@/lib/utils/get-error-message";
 import { Mail, Phone, MapPin, Send, AlertCircle, CheckCircle2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { submitContact } from "../../api";
+import { useSubmitContactMutation } from "@/module/contact/hooks/use-contact";
 
 export default function Contact() {
+  const submitContactMutation = useSubmitContactMutation();
   const [formData, setFormData] = useState({
     from_name: "",
     from_email: "",
     message: "",
   });
 
-  const [loading, setLoading] = useState(false);
+  const loading = submitContactMutation.isPending;
   const [success, setSuccess] = useState("");
   const [error, setError] = useState("");
 
@@ -31,12 +32,11 @@ export default function Contact() {
       return;
     }
 
-    setLoading(true);
     setSuccess("");
     setError("");
 
     try {
-      await submitContact(formData);
+      await submitContactMutation.mutateAsync(formData);
       setSuccess("Your inquiry message has been submitted to the admin team. Thank you!");
       setFormData({
         from_name: "",
@@ -46,8 +46,6 @@ export default function Contact() {
     } catch (err: unknown) {
       console.error("❌ Contact submit error:", err);
       setError(getErrorMessage(err, "Failed to submit message. Please try again later."));
-    } finally {
-      setLoading(false);
     }
   };
 

@@ -8,23 +8,41 @@ import {
   Image as ImageIcon, Plus, Upload, Loader2
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  getAdminStats, getAdminMembers, getAdminAuditLogs,
-  updateMemberDetails, deleteMember, verifyPayment, verifyMembership,
-  getUploadUrl,
-  getPublicGalleryPhotos, createGalleryPhoto, deleteGalleryPhoto,
-  getPresignedUploadUrl, uploadFileToS3,
-  getAdminCashbacks, fetchSecureDocumentUrl,
-  resetMemberPassword, forceEmailVerification, updateAccountStatus,
-  getAdmins, createAdmin, updateAdminRole, deleteAdmin,
-  getAdminAnalytics, bulkPrintCards
-} from "@/api";
 import ProtectedImage from "@/components/common/ProtectedImage";
 import { routes } from "@/config/routes";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useSignOut } from "@/hooks/use-sign-out";
+import {
+  fetchSecureDocumentUrl,
+  usePresignedUploadUrlMutation,
+} from "@/hooks/use-upload";
 import { USER_TYPE } from "@/lib/constants/cookies";
-import { getErrorMessage } from "@/lib/utils/cn";
+import { getErrorMessage } from "@/lib/utils/get-error-message";
+import { getUploadUrl } from "@/lib/utils/storage-url";
+import { uploadToSignedUrl } from "@/lib/utils/upload-to-signed-url";
+import {
+  useAdminAdminsQuery,
+  useAdminAnalyticsQuery,
+  useAdminAuditLogsQuery,
+  useAdminMembersQuery,
+  useAdminStatsQuery,
+  useBulkPrintCardsMutation,
+  useCreateAdminMutation,
+  useDeleteAdminMutation,
+  useDeleteMemberMutation,
+  useForceEmailVerificationMutation,
+  useResetMemberPasswordMutation,
+  useUpdateAccountStatusMutation,
+  useUpdateAdminRoleMutation,
+  useUpdateMemberDetailsMutation,
+  useVerifyMembershipMutation,
+  useVerifyPaymentMutation,
+} from "@/module/admin/hooks/use-admin";
+import {
+  useCreateGalleryPhotoMutation,
+  useDeleteGalleryPhotoMutation,
+  useGalleryPhotosQuery,
+} from "@/module/gallery/hooks/use-gallery";
 import { CashbackManagement } from "./CashbackManagement";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, BarChart, Bar } from "recharts";
 
@@ -60,36 +78,6 @@ interface AdminMemberRecord {
   coordinatorCode?: string;
   accountStatus?: string;
   isEmailVerified?: boolean;
-}
-
-interface AdminAnalyticsData {
-  monthlyGrowth: Array<{ name: string; members: number }>;
-  monthlyRevenue: Array<{ name: string; revenue: number }>;
-  stateDistribution: Array<{ name: string; value: number }>;
-}
-
-interface AdminAuditLogRecord {
-  _id: string;
-  adminEmail: string;
-  action: string;
-  targetUserId?: { name?: string; email?: string } | null;
-  details?: Record<string, unknown>;
-  createdAt: string;
-}
-
-interface AdminGalleryPhotoRecord {
-  _id: string;
-  title: string;
-  imageUrl: string;
-  category?: string;
-  createdAt: string;
-}
-
-interface AdminAccountRecord {
-  _id: string;
-  name: string;
-  email: string;
-  adminRole?: string;
 }
 
 interface EditMemberFormData {
@@ -131,69 +119,84 @@ export default function AdminDashboard() {
   // Tabs: "members", "logs", "gallery", "cashbacks", "admins", or "analytics"
   const [activeTab, setActiveTab] = useState<"members" | "logs" | "gallery" | "cashbacks" | "admins" | "analytics">("analytics");
 
-  // Stats
-  const [stats, setStats] = useState({
+  // Pagination & Filters
+  const [page, setPage] = useState(1);
+  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
+  const [search, setSearch] = useState("");
+  const [paymentFilter, setPaymentFilter] = useState("");
+  const [approvalFilter, setApprovalFilter] = useState("");
+  const [logPage, setLogPage] = useState(1);
+
+  // Admin queries (TanStack Query + apiClient)
+  const statsQuery = useAdminStatsQuery();
+  const analyticsQuery = useAdminAnalyticsQuery();
+  const membersQuery = useAdminMembersQuery(
+    {
+      page,
+      limit: 8,
+      search,
+      paymentStatus: paymentFilter,
+      approvalStatus: approvalFilter,
+    },
+    activeTab === "members",
+  );
+  const auditLogsQuery = useAdminAuditLogsQuery(logPage, 10, activeTab === "logs");
+  const galleryQuery = useGalleryPhotosQuery();
+  const adminsQuery = useAdminAdminsQuery(activeTab === "admins");
+
+  // Mutations
+  const presignedUploadMutation = usePresignedUploadUrlMutation();
+  const createAdminMutation = useCreateAdminMutation();
+  const updateAdminRoleMutation = useUpdateAdminRoleMutation();
+  const deleteAdminMutation = useDeleteAdminMutation();
+  const createGalleryPhotoMutation = useCreateGalleryPhotoMutation();
+  const deleteGalleryPhotoMutation = useDeleteGalleryPhotoMutation();
+  const updateMemberDetailsMutation = useUpdateMemberDetailsMutation();
+  const deleteMemberMutation = useDeleteMemberMutation();
+  const verifyPaymentMutation = useVerifyPaymentMutation();
+  const verifyMembershipMutation = useVerifyMembershipMutation();
+  const bulkPrintCardsMutation = useBulkPrintCardsMutation();
+  const resetMemberPasswordMutation = useResetMemberPasswordMutation();
+  const forceEmailVerificationMutation = useForceEmailVerificationMutation();
+  const updateAccountStatusMutation = useUpdateAccountStatusMutation();
+
+  const stats = statsQuery.data ?? {
     totalRegistrations: 0,
     pendingPayments: 0,
     pendingApprovals: 0,
     approvedMembers: 0,
     rejectedMembers: 0,
-  });
-
-  // Members list & Pagination
-  const [members, setMembers] = useState<AdminMemberRecord[]>([]);
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalMembers, setTotalMembers] = useState(0);
-
-  // Bulk Selection
-  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
-  const [bulkPrintLoading, setBulkPrintLoading] = useState(false);
-
-  // Analytics
-  const [analytics, setAnalytics] = useState<AdminAnalyticsData | null>(null);
-  const [analyticsLoading, setAnalyticsLoading] = useState(false);
-
-  // Filters
-  const [search, setSearch] = useState("");
-  const [paymentFilter, setPaymentFilter] = useState("");
-  const [approvalFilter, setApprovalFilter] = useState("");
-
-  // Audit Logs & Pagination
-  const [auditLogs, setAuditLogs] = useState<AdminAuditLogRecord[]>([]);
-  const [logPage, setLogPage] = useState(1);
-  const [logTotalPages, setLogTotalPages] = useState(1);
-
-  // Cashbacks
-  const [, setCashbacks] = useState<Record<string, unknown>[]>([]);
-  const [, setCashbacksLoading] = useState(false);
+  };
+  const members = membersQuery.data?.members ?? [];
+  const totalPages = membersQuery.data?.totalPages ?? 1;
+  const totalMembers = membersQuery.data?.total ?? 0;
+  const loading = membersQuery.isLoading;
+  const bulkPrintLoading = bulkPrintCardsMutation.isPending;
+  const analytics = analyticsQuery.data ?? null;
+  const analyticsLoading = analyticsQuery.isLoading;
+  const auditLogs = auditLogsQuery.data?.logs ?? [];
+  const logTotalPages = auditLogsQuery.data?.totalPages ?? 1;
+  const galleryPhotos = galleryQuery.data ?? [];
+  const galleryLoading = galleryQuery.isLoading;
+  const admins = adminsQuery.data ?? [];
 
   // Photo Gallery Management State
-  const [galleryPhotos, setGalleryPhotos] = useState<AdminGalleryPhotoRecord[]>([]);
-  const [galleryLoading, setGalleryLoading] = useState(false);
   const [galleryTitle, setGalleryTitle] = useState("");
   const [galleryCategory, setGalleryCategory] = useState("Events");
   const [galleryFile, setGalleryFile] = useState<File | null>(null);
   const [galleryUploadLoading, setGalleryUploadLoading] = useState(false);
 
   // Admin Management State
-  const [admins, setAdmins] = useState<AdminAccountRecord[]>([]);
-  const [, setAdminLoading] = useState(false);
   const [newAdminEmail, setNewAdminEmail] = useState("");
   const [newAdminName, setNewAdminName] = useState("");
   const [newAdminPassword, setNewAdminPassword] = useState("");
   const [newAdminRole, setNewAdminRole] = useState("admin");
 
-  const fetchAdmins = async () => {
-    setAdminLoading(true);
-    try {
-      const data = await getAdmins();
-      setAdmins(data);
-    } catch (err: unknown) {
-      console.error("Error fetching admins:", err);
-    } finally {
-      setAdminLoading(false);
-    }
+  const fetchMembers = () => {
+    void membersQuery.refetch();
+  };
+  const fetchGalleryPhotos = () => {
+    void galleryQuery.refetch();
   };
 
   const handleCreateAdmin = async (e: React.FormEvent) => {
@@ -202,12 +205,16 @@ export default function AdminDashboard() {
     setError("");
     setSuccess("");
     try {
-      await createAdmin({ email: newAdminEmail, name: newAdminName, password: newAdminPassword, role: newAdminRole });
+      await createAdminMutation.mutateAsync({
+        email: newAdminEmail,
+        name: newAdminName,
+        password: newAdminPassword,
+        role: newAdminRole,
+      });
       setSuccess("Administrator created successfully.");
       setNewAdminEmail("");
       setNewAdminName("");
       setNewAdminPassword("");
-      fetchAdmins();
     } catch (err: unknown) {
       setError(getErrorMessage(err, "Failed to create admin."));
     } finally {
@@ -220,15 +227,10 @@ export default function AdminDashboard() {
     setError("");
     setSuccess("");
     try {
-      await updateAdminRole(id, role);
+      await updateAdminRoleMutation.mutateAsync({ id, role });
       setSuccess("Admin role updated.");
-      fetchAdmins();
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        setError(err.message || "An error occurred");
-      } else {
-        setError(String(err));
-      }
+      setError(getErrorMessage(err, "An error occurred"));
     } finally {
       setActionLoading(false);
     }
@@ -240,37 +242,12 @@ export default function AdminDashboard() {
     setError("");
     setSuccess("");
     try {
-      await deleteAdmin(id);
+      await deleteAdminMutation.mutateAsync(id);
       setSuccess("Administrator removed.");
-      fetchAdmins();
     } catch (err: unknown) {
       setError(getErrorMessage(err, "Failed to remove admin."));
     } finally {
       setActionLoading(false);
-    }
-  };
-
-  const fetchGalleryPhotos = async () => {
-    setGalleryLoading(true);
-    try {
-      const data = await getPublicGalleryPhotos();
-      setGalleryPhotos(data);
-    } catch (err: unknown) {
-      console.error("Error fetching gallery photos:", err);
-    } finally {
-      setGalleryLoading(false);
-    }
-  };
-
-  const fetchCashbacks = async () => {
-    setCashbacksLoading(true);
-    try {
-      const data = await getAdminCashbacks();
-      setCashbacks(data);
-    } catch (err: unknown) {
-      console.error("Error fetching cashbacks:", err);
-    } finally {
-      setCashbacksLoading(false);
     }
   };
 
@@ -285,9 +262,12 @@ export default function AdminDashboard() {
     setError("");
     setSuccess("");
     try {
-      const presigned = await getPresignedUploadUrl(galleryFile.name, galleryFile.type);
-      await uploadFileToS3(presigned.uploadUrl, galleryFile);
-      await createGalleryPhoto({
+      const presigned = await presignedUploadMutation.mutateAsync({
+        filename: galleryFile.name,
+        fileType: galleryFile.type,
+      });
+      await uploadToSignedUrl(presigned.uploadUrl, galleryFile);
+      await createGalleryPhotoMutation.mutateAsync({
         title: galleryTitle,
         imageUrl: presigned.key,
         category: galleryCategory,
@@ -296,7 +276,6 @@ export default function AdminDashboard() {
       setSuccess("Gallery photo uploaded successfully.");
       setGalleryTitle("");
       setGalleryFile(null);
-      fetchGalleryPhotos();
     } catch (err: unknown) {
       setError(getErrorMessage(err, "Failed to upload gallery photo."));
     } finally {
@@ -310,9 +289,8 @@ export default function AdminDashboard() {
     setError("");
     setSuccess("");
     try {
-      await deleteGalleryPhoto(id);
+      await deleteGalleryPhotoMutation.mutateAsync(id);
       setSuccess("Photo deleted from gallery successfully.");
-      fetchGalleryPhotos();
     } catch (err: unknown) {
       setError(getErrorMessage(err, "Failed to delete photo from gallery."));
     } finally {
@@ -320,9 +298,7 @@ export default function AdminDashboard() {
     }
   };
 
-
   // States for modals
-  const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -387,8 +363,11 @@ export default function AdminDashboard() {
       const file = e.target.files[0];
       setEditPhotoLoading(true);
       try {
-        const presigned = await getPresignedUploadUrl(file.name, file.type);
-        await uploadFileToS3(presigned.uploadUrl, file);
+        const presigned = await presignedUploadMutation.mutateAsync({
+          filename: file.name,
+          fileType: file.type,
+        });
+        await uploadToSignedUrl(presigned.uploadUrl, file);
         setEditFormData({ ...editFormData, photo: presigned.key });
         setSuccess("Photo uploaded and staged for save.");
       } catch (err: unknown) {
@@ -404,8 +383,11 @@ export default function AdminDashboard() {
       const file = e.target.files[0];
       setEditDocLoading(true);
       try {
-        const presigned = await getPresignedUploadUrl(file.name, file.type);
-        await uploadFileToS3(presigned.uploadUrl, file);
+        const presigned = await presignedUploadMutation.mutateAsync({
+          filename: file.name,
+          fileType: file.type,
+        });
+        await uploadToSignedUrl(presigned.uploadUrl, file);
         setEditFormData({ ...editFormData, documentProof: presigned.key });
         setSuccess("Document uploaded and staged for save.");
       } catch (err: unknown) {
@@ -421,8 +403,11 @@ export default function AdminDashboard() {
       const file = e.target.files[0];
       setEditDocBackLoading(true);
       try {
-        const presigned = await getPresignedUploadUrl(file.name, file.type);
-        await uploadFileToS3(presigned.uploadUrl, file);
+        const presigned = await presignedUploadMutation.mutateAsync({
+          filename: file.name,
+          fileType: file.type,
+        });
+        await uploadToSignedUrl(presigned.uploadUrl, file);
         setEditFormData({ ...editFormData, documentProofBack: presigned.key });
         setSuccess("Aadhar back uploaded and staged for save.");
       } catch (err: unknown) {
@@ -438,8 +423,11 @@ export default function AdminDashboard() {
       const file = e.target.files[0];
       setEditPaymentLoading(true);
       try {
-        const presigned = await getPresignedUploadUrl(file.name, file.type);
-        await uploadFileToS3(presigned.uploadUrl, file);
+        const presigned = await presignedUploadMutation.mutateAsync({
+          filename: file.name,
+          fileType: file.type,
+        });
+        await uploadToSignedUrl(presigned.uploadUrl, file);
         setEditFormData({ ...editFormData, paymentScreenshot: presigned.key });
         setSuccess("Payment receipt uploaded and staged for save.");
       } catch (err: unknown) {
@@ -449,85 +437,6 @@ export default function AdminDashboard() {
       }
     }
   };
-
-  // Fetch Stats
-  const fetchStats = async () => {
-    try {
-      const data = await getAdminStats();
-      setStats(data);
-    } catch (err: unknown) {
-      console.error("Error fetching stats:", err);
-    }
-  };
-
-  // Fetch Members
-  const fetchMembers = async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const data = await getAdminMembers({
-        page,
-        limit: 8,
-        search,
-        paymentStatus: paymentFilter,
-        approvalStatus: approvalFilter,
-      });
-      setMembers(data.members);
-      setTotalPages(data.totalPages);
-      setTotalMembers(data.total);
-    } catch (err: unknown) {
-      console.error("Error fetching members:", err);
-      setError(getErrorMessage(err, "Failed to load directory."));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Fetch Audit Logs
-  const fetchAuditLogs = async () => {
-    try {
-      const data = await getAdminAuditLogs(logPage, 10);
-      setAuditLogs(data.logs);
-      setLogTotalPages(data.totalPages);
-    } catch (err: unknown) {
-      console.error("Error fetching audit logs:", err);
-    }
-  };
-
-  // Fetch Analytics
-  const fetchAnalytics = async () => {
-    setAnalyticsLoading(true);
-    try {
-      const data = await getAdminAnalytics();
-      setAnalytics(data);
-    } catch (err: unknown) {
-      console.error("Error fetching analytics:", err);
-    } finally {
-      setAnalyticsLoading(false);
-    }
-  };
-
-  // Trigger loading data
-  useEffect(() => {
-    fetchStats();
-    fetchAnalytics();
-  }, []);
-
-  useEffect(() => {
-    if (activeTab === "members") {
-      fetchMembers();
-    } else if (activeTab === "logs") {
-      fetchAuditLogs();
-    } else if (activeTab === "gallery") {
-      fetchGalleryPhotos();
-    } else if (activeTab === "cashbacks") {
-      fetchCashbacks();
-    } else if (activeTab === "admins") {
-      fetchAdmins();
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, page, logPage, paymentFilter, approvalFilter]);
-
 
   // Handle Search Trigger
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -539,11 +448,10 @@ export default function AdminDashboard() {
   // Bulk Print Handle
   const handleBulkPrint = async () => {
     if (selectedUserIds.length === 0) return;
-    setBulkPrintLoading(true);
     setError("");
     setSuccess("");
     try {
-      const blob = await bulkPrintCards(selectedUserIds);
+      const blob = await bulkPrintCardsMutation.mutateAsync(selectedUserIds);
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -555,8 +463,6 @@ export default function AdminDashboard() {
       setSelectedUserIds([]);
     } catch (err: unknown) {
       setError(getErrorMessage(err, "Failed to generate bulk PDF."));
-    } finally {
-      setBulkPrintLoading(false);
     }
   };
 
@@ -602,10 +508,13 @@ export default function AdminDashboard() {
     setError("");
     setSuccess("");
     try {
-      await verifyPayment(id, status, status === "rejected" ? rejectionReason : undefined, paymentNotes);
+      await verifyPaymentMutation.mutateAsync({
+        id,
+        status,
+        rejectionReason: status === "rejected" ? rejectionReason : undefined,
+        notes: paymentNotes,
+      });
       setSuccess(`Payment marked as ${status.toUpperCase()} successfully.`);
-      fetchStats();
-      fetchMembers();
       setShowRejectPaymentModal(false);
       setRejectionReason("");
       setPaymentNotes("");
@@ -629,10 +538,12 @@ export default function AdminDashboard() {
     setError("");
     setSuccess("");
     try {
-      await verifyMembership(id, status, status === "rejected" ? rejectionReason : undefined);
+      await verifyMembershipMutation.mutateAsync({
+        id,
+        status,
+        rejectionReason: status === "rejected" ? rejectionReason : undefined,
+      });
       setSuccess(`Membership marked as ${status.toUpperCase()} successfully.`);
-      fetchStats();
-      fetchMembers();
       setShowRejectMembershipModal(false);
       setRejectionReason("");
       if (inspectingMember && inspectingMember._id === id) {
@@ -653,10 +564,12 @@ export default function AdminDashboard() {
     setError("");
     setSuccess("");
     try {
-      await updateMemberDetails(editingMember._id, { ...editFormData });
+      await updateMemberDetailsMutation.mutateAsync({
+        id: editingMember._id,
+        memberData: { ...editFormData },
+      });
       setSuccess("Member details updated successfully.");
       setEditingMember(null);
-      fetchMembers();
     } catch (err: unknown) {
       setError(getErrorMessage(err, "Failed to update member."));
     } finally {
@@ -671,41 +584,43 @@ export default function AdminDashboard() {
       setError("Please provide both a transaction ID and a receipt image.");
       return;
     }
-    
+
     setActionLoading(true);
     setError("");
     setSuccess("");
-    
+
     try {
       // 1. Upload the image
-      const presigned = await getPresignedUploadUrl(adminManualReceiptFile.name, adminManualReceiptFile.type);
-      await uploadFileToS3(presigned.uploadUrl, adminManualReceiptFile);
-      
-      // 2. Update the member details
-      await updateMemberDetails(inspectingMember._id, {
-        paymentScreenshot: presigned.key,
-        paymentReferenceId: adminManualTxnId.trim(),
-        paymentStatus: "paid" // Automatically marking as paid since Admin is uploading it
+      const presigned = await presignedUploadMutation.mutateAsync({
+        filename: adminManualReceiptFile.name,
+        fileType: adminManualReceiptFile.type,
       });
-      
+      await uploadToSignedUrl(presigned.uploadUrl, adminManualReceiptFile);
+
+      // 2. Update the member details
+      await updateMemberDetailsMutation.mutateAsync({
+        id: inspectingMember._id,
+        memberData: {
+          paymentScreenshot: presigned.key,
+          paymentReferenceId: adminManualTxnId.trim(),
+          paymentStatus: "paid",
+        },
+      });
+
       setSuccess("Manual payment receipt uploaded and verified successfully.");
-      
+
       // Update inspecting member state
       setInspectingMember({
         ...inspectingMember,
         paymentScreenshot: presigned.key,
         paymentReferenceId: adminManualTxnId.trim(),
-        paymentStatus: "paid"
+        paymentStatus: "paid",
       });
-      
+
       // Reset form
       setShowAdminUploadPayment(false);
       setAdminManualTxnId("");
       setAdminManualReceiptFile(null);
-      
-      // Refresh list
-      fetchMembers();
-      fetchStats();
     } catch (err: unknown) {
       setError(getErrorMessage(err, "Failed to upload manual payment receipt."));
     } finally {
@@ -742,10 +657,8 @@ export default function AdminDashboard() {
     setError("");
     setSuccess("");
     try {
-      await deleteMember(id);
+      await deleteMemberMutation.mutateAsync(id);
       setSuccess("Application deleted permanently.");
-      fetchStats();
-      fetchMembers();
     } catch (err: unknown) {
       setError(getErrorMessage(err, "Failed to delete application."));
     } finally {
@@ -760,7 +673,7 @@ export default function AdminDashboard() {
     setError("");
     setSuccess("");
     try {
-      await resetMemberPassword(id);
+      await resetMemberPasswordMutation.mutateAsync(id);
       setSuccess("Password reset successfully. Email sent to member.");
     } catch (err: unknown) {
       setError(getErrorMessage(err, "Failed to reset password."));
@@ -775,12 +688,11 @@ export default function AdminDashboard() {
     setError("");
     setSuccess("");
     try {
-      await forceEmailVerification(id);
+      await forceEmailVerificationMutation.mutateAsync(id);
       setSuccess("Email verification reset successfully.");
       if (inspectingMember && inspectingMember._id === id) {
         setInspectingMember({ ...inspectingMember, isEmailVerified: false });
       }
-      fetchMembers();
     } catch (err: unknown) {
       setError(getErrorMessage(err, "Failed to reset email verification."));
     } finally {
@@ -794,12 +706,11 @@ export default function AdminDashboard() {
     setError("");
     setSuccess("");
     try {
-      await updateAccountStatus(id, status);
+      await updateAccountStatusMutation.mutateAsync({ id, status });
       setSuccess(`Account status updated to ${status}.`);
       if (inspectingMember && inspectingMember._id === id) {
         setInspectingMember({ ...inspectingMember, accountStatus: status });
       }
-      fetchMembers();
     } catch (err: unknown) {
       setError(getErrorMessage(err, "Failed to update account status."));
     } finally {

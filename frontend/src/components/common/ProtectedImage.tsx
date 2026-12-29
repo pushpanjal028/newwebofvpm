@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { fetchSecureDocumentUrl } from "@/api";
+import React from "react";
+
+import { useSecureDocumentUrlQuery } from "@/hooks/use-upload";
 
 interface ProtectedImageProps {
   fileKey: string;
@@ -9,29 +10,18 @@ interface ProtectedImageProps {
   className?: string;
 }
 
-const ProtectedImage: React.FC<ProtectedImageProps> = ({ fileKey, alt, className = "" }) => {
-  const [url, setUrl] = useState<string>("");
-  const [error, setError] = useState(false);
+const ProtectedImage: React.FC<ProtectedImageProps> = ({
+  fileKey,
+  alt,
+  className = "",
+}) => {
+  const { data: url, isError } = useSecureDocumentUrlQuery(fileKey);
 
-  useEffect(() => {
-    let active = true;
-    if (!fileKey) return;
-    
-    fetchSecureDocumentUrl(fileKey)
-      .then(signedUrl => {
-        if (active) setUrl(signedUrl);
-      })
-      .catch(err => {
-        console.error("Failed to load secure image", err);
-        if (active) setError(true);
-      });
-      
-    return () => { active = false; };
-  }, [fileKey]);
-
-  if (error) {
+  if (isError) {
     return (
-      <div className={`bg-slate-200 flex items-center justify-center text-red-500 text-[10px] text-center p-1 ${className}`}>
+      <div
+        className={`bg-slate-200 flex items-center justify-center text-red-500 text-[10px] text-center p-1 ${className}`}
+      >
         Load Error
       </div>
     );
