@@ -4,8 +4,14 @@ import Link from "next/link";
 import { XCircle, Home, ArrowLeft } from "lucide-react";
 import { motion } from "framer-motion";
 import { routes } from "@/config/routes";
+import { useAuthSession } from "@/hooks/use-auth-session";
 
 export default function Cancel() {
+  const { isLoggedIn, isSessionLoading } = useAuthSession();
+  const retryHref =
+    isLoggedIn || isSessionLoading
+      ? routes.checkout.payment
+      : routes.auth.registration;
   return (
     <div className="py-20 bg-[#030712] min-h-screen relative overflow-hidden flex items-center justify-center">
       <div className="absolute inset-0 grid-3d-bg opacity-15 pointer-events-none" />
@@ -45,7 +51,7 @@ export default function Cancel() {
 
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link
-              href={routes.auth.registration}
+              href={retryHref}
               className="inline-flex items-center justify-center bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 px-6 py-3 rounded-xl font-bold transition-all hover:scale-[1.02] shadow-[0_0_15px_rgba(245,158,11,0.15)]"
             >
               <ArrowLeft className="h-4 w-4 mr-2" />

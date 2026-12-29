@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { UserPlus, User, Mail, Phone, Map, Key, Image, FileText, Briefcase, ArrowRight, ShieldCheck, AlertCircle, Loader2, CheckCircle2, Eye, EyeOff } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { routes } from "@/config/routes";
+import { useAuthSession } from "@/hooks/use-auth-session";
 import {
   useInitRegistrationMutation,
   usePresignedUploadUrlMutation,
@@ -23,6 +24,13 @@ export default function Registration() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const setMenuForUser = useMenuStore((state) => state.setMenuForUser);
+  const { user, isLoggedIn, isSessionLoading } = useAuthSession();
+
+  useEffect(() => {
+    if (user) {
+      router.replace(setMenuForUser(user).defaultRedirectUrl);
+    }
+  }, [user, router, setMenuForUser]);
 
   const initRegistrationMutation = useInitRegistrationMutation();
   const presignedUploadMutation = usePresignedUploadUrlMutation();
@@ -348,6 +356,10 @@ export default function Registration() {
     }
   };
 
+
+  if (isSessionLoading || isLoggedIn) {
+    return null;
+  }
 
   return (
     <div className="py-24 bg-slate-50 dark:bg-[#030712] text-slate-800 dark:text-slate-100 transition-colors duration-300 min-h-screen relative overflow-hidden flex items-center justify-center">

@@ -55,5 +55,6 @@ export const config = {
     "/id-card/:path*",
     "/login",
     "/register",
+    "/registration",
   ],
 };

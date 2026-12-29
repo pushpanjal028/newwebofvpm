@@ -31,12 +31,27 @@ export const routes = {
   },
 } as const;
 
+export const roleHome: Record<string, string> = {
+  [USER_TYPE.ADMIN]: routes.admin.dashboard,
+  [USER_TYPE.MEMBER]: routes.account.dashboard,
+};
+
+export const roleAreas = {
+  "/admin": USER_TYPE.ADMIN,
+  "/dashboard": USER_TYPE.MEMBER,
+  "/id-card": USER_TYPE.MEMBER,
+} as const;
+
 export const ROLE_HOME_ROUTES = {
   [USER_TYPE.ADMIN]: routes.admin.dashboard,
   [USER_TYPE.MEMBER]: routes.account.dashboard,
 } as const;
 
-export const AUTH_ROUTES = [routes.auth.login, routes.auth.register] as const;
+export const AUTH_ROUTES = [
+  routes.auth.login,
+  routes.auth.register,
+  routes.auth.registration,
+] as const;
 
 export const PROTECTED_ROUTE_PREFIXES = [
   "/dashboard",

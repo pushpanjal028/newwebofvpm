@@ -1,9 +1,17 @@
+"use client";
+
 import Link from "next/link";
 import { Mail, Phone, MapPin } from "lucide-react";
 import { FaFacebook, FaInstagram, FaTwitter } from "react-icons/fa";
-import { routes } from "@/config/routes";
+import { useAuthSession } from "@/hooks/use-auth-session";
+import { getFooterQuickLinks } from "@/lib/menu-builder";
 
 export default function Footer() {
+  const { user, isLoggedIn, isSessionLoading } = useAuthSession();
+  const quickLinks = getFooterQuickLinks({
+    isAuthenticated: isLoggedIn || isSessionLoading,
+    user,
+  });
   return (
     <footer className="bg-white/80 dark:bg-slate-950/90 text-slate-600 dark:text-slate-300 mt-auto border-t border-slate-200/80 dark:border-white/10 backdrop-blur-md transition-colors duration-300">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
@@ -45,13 +53,15 @@ export default function Footer() {
               Quick Links
             </h4>
             <div className="grid grid-cols-2 gap-2 text-sm text-slate-500 dark:text-slate-400">
-              <Link href={routes.home} className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">Home</Link>
-              <Link href={routes.about} className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">About Us</Link>
-              <Link href={routes.academy} className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">Academic Classes</Link>
-              <Link href={routes.gallery} className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">Gallery</Link>
-              <Link href={routes.auth.registration} className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">Register</Link>
-              <Link href={routes.members} className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">Members</Link>
-              <Link href={routes.news} className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">News</Link>
+              {quickLinks.map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors"
+                >
+                  {link.label}
+                </Link>
+              ))}
             </div>
           </div>
         </div>

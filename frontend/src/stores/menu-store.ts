@@ -1,40 +1,31 @@
 import { create } from "zustand";
 
+import type { MenuItem } from "@/config/menu-items";
 import { getRoleHomeRoute, routes } from "@/config/routes";
 import { USER_TYPE } from "@/lib/constants/cookies";
-import type { IUser } from "@/types/user";
+import {
+  buildMenuForUser,
+  isAdminUser,
+  type MenuUser,
+} from "@/lib/menu-builder";
 
-export interface MenuItem {
-  label: string;
-  href: string;
-}
+export type { MenuItem };
 
 interface MenuState {
   menuItems: MenuItem[];
   defaultRedirectUrl: string;
-  setMenuForUser: (user: Pick<IUser, "isAdmin" | "userType">) => {
+  setMenuForUser: (user: MenuUser) => {
     defaultRedirectUrl: string;
     menuItems: MenuItem[];
   };
   resetMenu: () => void;
 }
 
-function buildMenuForUser(user: Pick<IUser, "isAdmin" | "userType">): MenuItem[] {
-  if (user.isAdmin || user.userType === USER_TYPE.ADMIN) {
-    return [
-      { label: "Admin Console", href: routes.admin.dashboard },
-      { label: "My Workspace", href: routes.account.dashboard },
-    ];
-  }
-
-  return [{ label: "Dashboard", href: routes.account.dashboard }];
-}
-
 export const useMenuStore = create<MenuState>((set) => ({
   menuItems: [],
   defaultRedirectUrl: routes.account.dashboard,
   setMenuForUser: (user) => {
-    const userType = user.isAdmin ? USER_TYPE.ADMIN : user.userType;
+    const userType = isAdminUser(user) ? USER_TYPE.ADMIN : user.userType;
     const defaultRedirectUrl = getRoleHomeRoute(userType);
     const menuItems = buildMenuForUser(user);
     set({ menuItems, defaultRedirectUrl });

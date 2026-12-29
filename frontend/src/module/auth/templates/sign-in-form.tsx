@@ -21,9 +21,8 @@ import React, { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { getRoleHomeRoute, routes } from "@/config/routes";
-import { useCurrentUser } from "@/hooks/use-current-user";
+import { useAuthSession } from "@/hooks/use-auth-session";
 import { AUTH_STORAGE_KEYS } from "@/lib/constants/auth";
-import { getUserCookies } from "@/lib/utils/cookies";
 import { getErrorMessage } from "@/lib/utils/get-error-message";
 import {
   useGoogleLoginMutation,
@@ -41,13 +40,7 @@ export default function SignInForm() {
   const router = useRouter();
   const setMenuForUser = useMenuStore((state) => state.setMenuForUser);
 
-  const [hasSessionCookie, setHasSessionCookie] = useState(false);
-  useEffect(() => {
-    const { userId } = getUserCookies();
-    setHasSessionCookie(Boolean(userId));
-  }, []);
-
-  const currentUser = useCurrentUser({ enabled: hasSessionCookie });
+  const { user: currentUserData, isLoggedIn, isSessionLoading } = useAuthSession();
   const loginMutation = useLoginMutation();
   const googleLoginMutation = useGoogleLoginMutation();
   const sendResetOtpMutation = useSendForgotPasswordOtpMutation();
@@ -83,10 +76,10 @@ export default function SignInForm() {
 
   // Redirect if already signed in
   useEffect(() => {
-    if (currentUser.data) {
-      router.replace(setMenuForUser(currentUser.data).defaultRedirectUrl);
+    if (currentUserData) {
+      router.replace(setMenuForUser(currentUserData).defaultRedirectUrl);
     }
-  }, [currentUser.data, router, setMenuForUser]);
+  }, [currentUserData, router, setMenuForUser]);
 
   const loading = loginMutation.isPending || googleLoginMutation.isPending;
 
@@ -199,6 +192,10 @@ export default function SignInForm() {
 
   const displayError =
     error || fieldErrors.email?.message || fieldErrors.password?.message || "";
+
+  if (isSessionLoading || isLoggedIn) {
+    return null;
+  }
 
   return (
     <div className="py-24 bg-slate-50 dark:bg-[#030712] text-slate-800 dark:text-slate-100 transition-colors duration-300 min-h-screen relative overflow-hidden flex items-center justify-center">

@@ -11,8 +11,10 @@ import meetingImg from "@/assets/activity/meeting.jpeg";
 import trainingImg from "@/assets/activity/training.jpeg";
 import pressmeetImg from "@/assets/activity/pressmeet.jpeg";
 import fieldworkImg from "@/assets/activity/fieldwork.jpeg";
-import { routes } from "@/config/routes";
+import { getRoleHomeRoute, routes } from "@/config/routes";
 import { env } from "@/env.mjs";
+import { useAuthSession } from "@/hooks/use-auth-session";
+import { buildMenuForUser, isAdminUser } from "@/lib/menu-builder";
 import { resolveAssetSrc } from "@/lib/utils/cn";
 import Contact from "../contact/contact";
 import OurActivities from "../activities/OurActivity";
@@ -37,9 +39,29 @@ interface YouTubeApiItem {
 }
 
 export default function Home() {
+  const { user, isLoggedIn, isSessionLoading } = useAuthSession();
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [videos, setVideos] = useState<HomeVideoItem[]>([]);
   const [loadingVideos, setLoadingVideos] = useState(true);
+
+  const primaryCtaHref =
+    isLoggedIn && user
+      ? buildMenuForUser(user)[0]?.href ?? getRoleHomeRoute(user.userType)
+      : isSessionLoading
+        ? routes.account.dashboard
+        : routes.auth.registration;
+  const heroPrimaryCtaLabel =
+    isLoggedIn || isSessionLoading
+      ? isAdminUser(user)
+        ? "Go to Admin Console"
+        : "Go to My Dashboard"
+      : "Join Our Global Alliance";
+  const footerPrimaryCtaLabel =
+    isLoggedIn || isSessionLoading
+      ? isAdminUser(user)
+        ? "Open Admin Console"
+        : "Go to My Dashboard"
+      : "Get Registered Membership";
 
   useEffect(() => {
     const API_KEY = env.NEXT_PUBLIC_YOUTUBE_API_KEY || "AIzaSyB6Y1I4Er3OwxcPptHjgdfiR1kbojfS_9U";
@@ -136,10 +158,10 @@ export default function Home() {
             className="flex flex-col sm:flex-row justify-center items-center gap-4 pt-4"
           >
             <Link
-              href={routes.auth.registration}
+              href={primaryCtaHref}
               className="group relative w-full sm:w-auto inline-flex items-center justify-center bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-bold px-8 py-3.5 rounded-xl transition-all shadow-[0_0_20px_rgba(245,158,11,0.15)] hover:shadow-[0_0_30px_rgba(245,158,11,0.35)] hover:scale-[1.03]"
             >
-              Join Our Global Alliance
+              {heroPrimaryCtaLabel}
               <ArrowRight className="ml-2 h-5 w-5 group-hover:translate-x-1.5 transition-transform" />
             </Link>
             <Link
@@ -454,10 +476,10 @@ export default function Home() {
           </p>
           <div className="pt-4">
             <Link
-              href={routes.auth.registration}
+              href={primaryCtaHref}
               className="inline-block bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-extrabold px-10 py-4 rounded-xl transition-all shadow-[0_0_20px_rgba(245,158,11,0.15)] hover:shadow-[0_0_35px_rgba(245,158,11,0.35)] hover:scale-[1.03]"
             >
-              Get Registered Membership
+              {footerPrimaryCtaLabel}
             </Link>
           </div>
         </div>

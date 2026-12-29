@@ -4,23 +4,17 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown, Globe, LogOut, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import Logo from "@/assets/logo perfect.png";
 import ProtectedImage from "@/components/common/ProtectedImage";
+import { guestAuthItem } from "@/config/menu-items";
 import { routes } from "@/config/routes";
-import { useCurrentUser } from "@/hooks/use-current-user";
+import { useAuthSession } from "@/hooks/use-auth-session";
 import { useSignOut } from "@/hooks/use-sign-out";
-import { AUTH_EVENTS } from "@/lib/constants/auth";
-import { getUserCookies } from "@/lib/utils/cookies";
+import { buildMenuForUser, getNavbarLinks } from "@/lib/menu-builder";
 import { cn, resolveAssetSrc } from "@/lib/utils/cn";
-
-interface NavbarUserProfile {
-  name: string;
-  email: string;
-  photo?: string;
-  isAdmin?: boolean;
-}
+import { useMenuStore } from "@/stores/menu-store";
 
 declare global {
   interface Window {
@@ -36,47 +30,42 @@ declare global {
   }
 }
 
-const NAV_LINKS = [
-  { path: routes.home, label: "Home" },
-  { path: routes.about, label: "About" },
-  { path: routes.academy, label: "Academic Classes" },
-  { path: routes.gallery, label: "Gallery" },
-  { path: routes.auth.registration, label: "Registration" },
-  { path: routes.members, label: "Members" },
-  { path: routes.news, label: "News" },
-  { path: routes.contact, label: "Contact" },
-] as const;
-
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [hasSessionCookie, setHasSessionCookie] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
   const pathname = usePathname();
   const { signOut } = useSignOut(routes.home);
+  const menuItems = useMenuStore((state) => state.menuItems);
+  const setMenuForUser = useMenuStore((state) => state.setMenuForUser);
+  const {
+    user: userProfile,
+    isLoggedIn,
+    isSessionLoading,
+    clearSessionCookieState,
+  } = useAuthSession();
 
-  const checkSessionCookie = useCallback(() => {
-    const { userId } = getUserCookies();
-    setHasSessionCookie(Boolean(userId));
-  }, []);
-
-  const currentUser = useCurrentUser({ enabled: hasSessionCookie });
-  const userProfile =
-    hasSessionCookie && currentUser.data
-      ? (currentUser.data as NavbarUserProfile)
-      : null;
-  const isLoggedIn = Boolean(hasSessionCookie && userProfile);
+  const navLinks = getNavbarLinks({
+    isAuthenticated: isLoggedIn || isSessionLoading,
+    user: userProfile,
+  });
+  const accountMenuItems = userProfile
+    ? menuItems.length > 0
+      ? menuItems
+      : buildMenuForUser(userProfile)
+    : [];
 
   useEffect(() => {
-    checkSessionCookie();
+    if (userProfile) {
+      setMenuForUser(userProfile);
+    }
+  }, [userProfile, setMenuForUser]);
+
+  useEffect(() => {
     setIsOpen(false);
     setIsDropdownOpen(false);
-
-    window.addEventListener(AUTH_EVENTS.STORAGE, checkSessionCookie);
-    return () =>
-      window.removeEventListener(AUTH_EVENTS.STORAGE, checkSessionCookie);
-  }, [pathname, checkSessionCookie]);
+  }, [pathname]);
 
   // Force Light Mode
   useEffect(() => {
@@ -126,7 +115,7 @@ export default function Navbar() {
   }, []);
 
   const handleLogout = () => {
-    setHasSessionCookie(false);
+    clearSessionCookieState();
     setIsDropdownOpen(false);
     void signOut();
   };
@@ -169,13 +158,13 @@ export default function Navbar() {
           {/* Desktop Links & Auth + Single Shared Translate Control */}
           <div className="flex items-center space-x-1">
             <div className="hidden items-center space-x-1 lg:flex">
-              {NAV_LINKS.map((link) => (
+              {navLinks.map((link) => (
                 <Link
-                  key={link.path}
-                  href={link.path}
+                  key={link.href}
+                  href={link.href}
                   className={cn(
                     "whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-bold tracking-wide transition-all",
-                    isActive(link.path)
+                    isActive(link.href)
                       ? "border border-slate-200/80 bg-slate-900/5 text-amber-600 shadow-[0_0_15px_rgba(245,158,11,0.08)]"
                       : "text-slate-600 hover:bg-slate-900/5 hover:text-slate-950",
                   )}
@@ -232,23 +221,21 @@ export default function Navbar() {
                             </p>
                           </div>
                           <div className="py-1">
-                            {userProfile.isAdmin ? (
+                            {accountMenuItems.map((item) => (
                               <Link
-                                href={routes.admin.dashboard}
+                                key={item.href}
+                                href={item.href}
                                 onClick={() => setIsDropdownOpen(false)}
-                                className="block px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-slate-950"
+                                className={cn(
+                                  "block px-4 py-2 text-xs font-bold transition-colors",
+                                  isActive(item.href)
+                                    ? "bg-amber-500/10 text-amber-700"
+                                    : "text-slate-700 hover:bg-slate-50 hover:text-slate-950",
+                                )}
                               >
-                                Admin Dashboard
+                                {item.label}
                               </Link>
-                            ) : (
-                              <Link
-                                href={routes.account.dashboard}
-                                onClick={() => setIsDropdownOpen(false)}
-                                className="block px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-slate-950"
-                              >
-                                My Dashboard
-                              </Link>
-                            )}
+                            ))}
                             <button
                               type="button"
                               onClick={handleLogout}
@@ -263,14 +250,14 @@ export default function Navbar() {
                     )}
                   </AnimatePresence>
                 </div>
-              ) : (
+              ) : !isSessionLoading ? (
                 <Link
-                  href={routes.auth.login}
+                  href={guestAuthItem.href}
                   className="ml-2 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold tracking-wide text-slate-950 shadow-[0_2px_8px_rgba(245,158,11,0.2)] transition-all hover:bg-amber-600"
                 >
-                  Sign In
+                  {guestAuthItem.label}
                 </Link>
-              )}
+              ) : null}
             </div>
 
             {/* Single Google Translate Widget (shared across desktop & mobile) */}
@@ -307,14 +294,14 @@ export default function Navbar() {
             className="overflow-hidden border-b border-slate-200 bg-white backdrop-blur-xl lg:hidden"
           >
             <div className="space-y-1 px-3 pb-5 pt-2 sm:px-3">
-              {NAV_LINKS.map((link) => (
+              {navLinks.map((link) => (
                 <Link
-                  key={link.path}
-                  href={link.path}
+                  key={link.href}
+                  href={link.href}
                   onClick={() => setIsOpen(false)}
                   className={cn(
                     "block rounded-lg px-4 py-2.5 text-sm font-semibold tracking-wide transition-all",
-                    isActive(link.path)
+                    isActive(link.href)
                       ? "border-l-4 border-amber-500 bg-amber-500/10 text-amber-600"
                       : "text-slate-600 hover:bg-slate-900/5 hover:text-slate-950",
                   )}
@@ -328,23 +315,21 @@ export default function Navbar() {
                   <p className="px-4 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                     Connected: {userProfile.name}
                   </p>
-                  {userProfile.isAdmin ? (
+                  {accountMenuItems.map((item) => (
                     <Link
-                      href={routes.admin.dashboard}
+                      key={item.href}
+                      href={item.href}
                       onClick={() => setIsOpen(false)}
-                      className="block rounded-lg px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-900/5"
+                      className={cn(
+                        "block rounded-lg px-4 py-2.5 text-sm font-bold transition-colors",
+                        isActive(item.href)
+                          ? "bg-amber-500/10 text-amber-600"
+                          : "text-slate-700 hover:bg-slate-900/5",
+                      )}
                     >
-                      Admin Dashboard
+                      {item.label}
                     </Link>
-                  ) : (
-                    <Link
-                      href={routes.account.dashboard}
-                      onClick={() => setIsOpen(false)}
-                      className="block rounded-lg px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-900/5"
-                    >
-                      My Dashboard
-                    </Link>
-                  )}
+                  ))}
                   <button
                     type="button"
                     onClick={() => {
@@ -357,15 +342,15 @@ export default function Navbar() {
                     Sign Out
                   </button>
                 </div>
-              ) : (
+              ) : !isSessionLoading ? (
                 <Link
-                  href={routes.auth.login}
+                  href={guestAuthItem.href}
                   onClick={() => setIsOpen(false)}
                   className="block rounded-lg bg-amber-500 px-4 py-2.5 text-center text-sm font-bold tracking-wide text-slate-950"
                 >
-                  Sign In
+                  {guestAuthItem.label}
                 </Link>
-              )}
+              ) : null}
             </div>
           </motion.div>
         )}
