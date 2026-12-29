@@ -13,7 +13,9 @@ export interface PaginationProps {
   handlePageChange: (page: number) => void;
   handlePageSizeChange?: (pageSize: number) => void;
   pageSizeOptions?: number[];
+  pageSizeLabel?: string;
   disabled?: boolean;
+  className?: string;
 }
 
 export default function Pagination({
@@ -24,7 +26,9 @@ export default function Pagination({
   handlePageChange,
   handlePageSizeChange,
   pageSizeOptions = [8, 10, 25, 50],
+  pageSizeLabel = "Rows:",
   disabled = false,
+  className,
 }: PaginationProps) {
   if (totalItems <= 0) {
     return null;
@@ -36,7 +40,12 @@ export default function Pagination({
   const visiblePages = getPaginationWindow(page, safeTotalPages, 5);
 
   return (
-    <div className="flex flex-col gap-3 border-t border-slate-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+    <div
+      className={cn(
+        "flex flex-col gap-3 border-t border-slate-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between",
+        className,
+      )}
+    >
       <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-500">
         <span>
           Showing{" "}
@@ -48,7 +57,7 @@ export default function Pagination({
 
         {handlePageSizeChange && (
           <label className="inline-flex items-center gap-1.5">
-            <span className="text-[11px] text-slate-400">Rows:</span>
+            <span className="text-[11px] text-slate-400">{pageSizeLabel}</span>
             <select
               aria-label="Rows per page"
               disabled={disabled}

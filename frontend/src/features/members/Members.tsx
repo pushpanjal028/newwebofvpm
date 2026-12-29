@@ -4,16 +4,23 @@ import { useState } from "react";
 import Link from "next/link";
 import { Users, ShieldCheck, Loader2, Search, MapPin, Building, CreditCard } from "lucide-react";
 import { motion } from "framer-motion";
-import InfiniteScroll from "@/components/common/infinite-scroll/infinite-scroll";
+import Pagination from "@/components/common/pagination/pagination";
 import Tilt from "@/components/ui/Tilt";
 import { routes } from "@/config/routes";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { cn } from "@/lib/utils/cn";
 import { getErrorMessage } from "@/lib/utils/get-error-message";
 import { getUploadUrl } from "@/lib/utils/storage-url";
-import { useInfinitePublicMembersQuery } from "@/module/members/hooks/use-members";
+import { usePublicMembersQuery } from "@/module/members/hooks/use-members";
+import {
+  DEFAULT_MEMBERS_PAGE_SIZE,
+  MEMBERS_PAGE_SIZE_OPTIONS,
+} from "@/module/members/utils/constants";
 
 export default function Members() {
-  // Filter states (debounced for server-side $facet filtering)
+  // Filter & pagination states (debounced for server-side $facet filtering)
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(DEFAULT_MEMBERS_PAGE_SIZE);
   const [searchName, setSearchName] = useState("");
   const [searchOrg, setSearchOrg] = useState("");
   const [searchState, setSearchState] = useState("");
@@ -24,18 +31,21 @@ export default function Members() {
   const debouncedState = useDebouncedValue(searchState, 300);
   const debouncedCity = useDebouncedValue(searchCity, 300);
 
-  const query = useInfinitePublicMembersQuery({
-    pageSize: 12,
+  const query = usePublicMembersQuery({
+    page,
+    pageSize,
     search: debouncedSearch,
     org: debouncedOrg,
     state: debouncedState,
     city: debouncedCity,
   });
 
-  const filteredMembers = query.data?.pages.flatMap((page) => page.data) ?? [];
-  const totalCount =
-    query.data?.pages[0]?.pagination.totalCount ?? filteredMembers.length;
+  const members = query.data?.data ?? [];
+  const pagination = query.data?.pagination;
+  const totalCount = pagination?.totalCount ?? members.length;
+  const totalPages = pagination?.totalPages ?? 1;
   const loading = query.isPending;
+  const isFetching = query.isFetching;
   const error =
     query.isError && !query.data
       ? getErrorMessage(query.error, "Failed to fetch directory from the server.")
@@ -43,6 +53,24 @@ export default function Members() {
 
   const fetchMembersList = () => {
     void query.refetch();
+  };
+
+  const handleFilterChange =
+    (setter: (value: string) => void) =>
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      setter(e.target.value);
+      setPage(1);
+    };
+
+  const handlePageChange = (nextPage: number) => {
+    setPage(nextPage);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handlePageSizeChange = (nextSize: number) => {
+    setPageSize(nextSize);
+    setPage(1);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (
@@ -77,7 +105,7 @@ export default function Members() {
               type="text"
               placeholder="Search by Name..."
               value={searchName}
-              onChange={(e) => setSearchName(e.target.value)}
+              onChange={handleFilterChange(setSearchName)}
               className="w-full bg-slate-50 border rounded-xl py-2.5 pl-10 pr-4 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500/20 text-slate-800"
             />
           </div>
@@ -89,7 +117,7 @@ export default function Members() {
               type="text"
               placeholder="Search by Organization..."
               value={searchOrg}
-              onChange={(e) => setSearchOrg(e.target.value)}
+              onChange={handleFilterChange(setSearchOrg)}
               className="w-full bg-slate-50 border rounded-xl py-2.5 pl-10 pr-4 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500/20 text-slate-800"
             />
           </div>
@@ -101,7 +129,7 @@ export default function Members() {
               type="text"
               placeholder="Search by State..."
               value={searchState}
-              onChange={(e) => setSearchState(e.target.value)}
+              onChange={handleFilterChange(setSearchState)}
               className="w-full bg-slate-50 border rounded-xl py-2.5 pl-10 pr-4 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500/20 text-slate-800"
             />
           </div>
@@ -113,7 +141,7 @@ export default function Members() {
               type="text"
               placeholder="Search by City..."
               value={searchCity}
-              onChange={(e) => setSearchCity(e.target.value)}
+              onChange={handleFilterChange(setSearchCity)}
               className="w-full bg-slate-50 border rounded-xl py-2.5 pl-10 pr-4 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500/20 text-slate-800"
             />
           </div>
@@ -138,7 +166,7 @@ export default function Members() {
               Retry Connection
             </button>
           </div>
-        ) : filteredMembers.length === 0 ? (
+        ) : members.length === 0 ? (
           <div className="text-center max-w-lg mx-auto">
             <div className="bg-white border rounded-3xl p-12 space-y-4 shadow-sm">
               <Users className="h-12 w-12 text-slate-300 mx-auto" />
@@ -157,8 +185,13 @@ export default function Members() {
               </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredMembers.map((member) => (
+            <div
+              className={cn(
+                "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 transition-opacity",
+                isFetching && !loading && "opacity-60",
+              )}
+            >
+              {members.map((member) => (
                 <Tilt key={member._id}>
                   <div className="bg-white rounded-3xl p-6 flex flex-col justify-between h-full relative overflow-hidden group border border-slate-200 hover:border-amber-400 hover:shadow-xl transition-all duration-300 min-h-[220px]">
                     <div className="absolute top-0 right-0 w-24 h-24 bg-amber-500/5 rounded-full blur-2xl group-hover:bg-amber-500/10 transition-colors" />
@@ -221,19 +254,22 @@ export default function Members() {
               ))}
             </div>
 
-            <InfiniteScroll
-              hasNextPage={Boolean(query.hasNextPage)}
-              isFetching={query.isFetching}
-              error={
-                query.isError && query.data
-                  ? getErrorMessage(query.error)
-                  : undefined
-              }
-              onLoadMore={() =>
-                query.fetchNextPage({ cancelRefetch: false })
-              }
-              emptyLabel="All verified press members loaded."
-            />
+            {pagination && pagination.totalCount > 0 && (
+              <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+                <Pagination
+                  page={page}
+                  pageSize={pageSize}
+                  totalPages={totalPages}
+                  totalItems={pagination.totalCount}
+                  handlePageChange={handlePageChange}
+                  handlePageSizeChange={handlePageSizeChange}
+                  pageSizeOptions={[...MEMBERS_PAGE_SIZE_OPTIONS]}
+                  pageSizeLabel="Per page:"
+                  disabled={isFetching}
+                  className="border-t-0"
+                />
+              </div>
+            )}
           </div>
         )}
       </div>

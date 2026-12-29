@@ -1,3 +1,6 @@
+export const MEMBERS_PAGE_SIZE_OPTIONS = [10, 25, 50] as const;
+export const DEFAULT_MEMBERS_PAGE_SIZE = 10;
+
 export const API_MEMBERS_URL = "/members";
 export const API_MEMBER_VERIFY_URL = (membershipId: string) =>
   `${API_MEMBERS_URL}/verify/${encodeURIComponent(membershipId)}`;
