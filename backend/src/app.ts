@@ -2,69 +2,53 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import cors from "cors";
 import express, { type Application } from "express";
-import { envConfig } from "@/config/env";
-import { middleware } from "@/middleware/auth";
+import httpStatus from "http-status";
+import { corsOptions } from "@/config/cors";
+import { ERROR_CODES } from "@/constants/error-codes";
+import { AppError } from "@/helpers/app-error";
 import { globalErrorHandler } from "@/middleware/error-handler";
-import { AdminRouter } from "@/modules/admin/index";
-import { AuthRouter } from "@/modules/auth/index";
-import { GalleryRouter } from "@/modules/gallery/index";
-import { MemberRouter } from "@/modules/member/index";
-import { PaymentRouter } from "@/modules/payment/index";
-import { PaymentDetailsRouter } from "@/modules/payment-details/index";
-import { UploadRouter } from "@/modules/upload/index";
+import { api } from "@/modules/api";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const app: Application = express();
+export const createApp = (): Application => {
+  const app = express();
 
-// Restrict CORS to known frontend domains, supporting multiple development ports
-const allowedOrigins = [
-  envConfig.FRONTEND_URL,
-  "http://localhost:5173",
-  "http://localhost:5174",
-  "http://localhost:5175",
-  "http://127.0.0.1:5173",
-  "http://127.0.0.1:5174",
-  "http://127.0.0.1:5175",
-].filter((origin): origin is string => Boolean(origin));
+  // ===========================================================================
+  // Middlewares
+  // ===========================================================================
 
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      if (
-        !origin ||
-        allowedOrigins.includes(origin) ||
-        /^http:\/\/localhost:\d+$/.test(origin) ||
-        /^http:\/\/127\.0\.0\.1:\d+$/.test(origin)
-      ) {
-        callback(null, true);
-      } else {
-        callback(new Error("Not allowed by CORS"));
-      }
-    },
-    credentials: true,
-  }),
-);
+  app.set("trust proxy", 1);
 
-app.use(express.json());
+  app.use(cors(corsOptions));
 
-// Serve uploads directory statically (pointing to root uploads/)
-app.use("/uploads", express.static(path.join(__dirname, "../../uploads")));
+  app.use(express.json());
 
-// Decode JWT once for all /api routes when a token is present
-app.use("/api", middleware.jwtDecoder);
+  /* Express 5 leaves req.body as undefined when a request carries no body;
+     default it to an object so handlers can read req.body without guarding. */
+  app.use((req, _res, next) => {
+    if (req.body === undefined) {
+      req.body = {};
+    }
+    next();
+  });
 
-// Mount routes
-app.use("/api/auth", new AuthRouter().router);
-app.use("/api/auth/payment", new PaymentRouter().router);
-app.use("/api/admin", new AdminRouter().router);
-app.use("/api/members", new MemberRouter().router);
-app.use("/api/uploads", new UploadRouter().router);
-app.use("/api/gallery", new GalleryRouter().router);
-app.use("/api/payment-details", new PaymentDetailsRouter().router);
+  // Serve uploads directory statically (pointing to root uploads/)
+  app.use("/uploads", express.static(path.join(__dirname, "../../uploads")));
 
-// Global error handler
-app.use(globalErrorHandler);
+  app.use("/api", api);
 
-export default app;
+  // Error handling routes
+  app.use(() => {
+    throw new AppError(
+      "Route Not Found",
+      httpStatus.NOT_FOUND,
+      ERROR_CODES.NOT_FOUND,
+    );
+  });
+
+  app.use(globalErrorHandler);
+
+  return app;
+};
