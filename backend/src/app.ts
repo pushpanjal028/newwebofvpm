@@ -5,7 +5,7 @@ import express, { type Application } from "express";
 import { envConfig } from "@/config/env";
 import { middleware } from "@/middleware/auth";
 import { globalErrorHandler } from "@/middleware/error-handler";
-import adminRouter from "@/modules/admin/index";
+import { AdminRouter } from "@/modules/admin/index";
 import { AuthRouter } from "@/modules/auth/index";
 import { GalleryRouter } from "@/modules/gallery/index";
 import { MemberRouter } from "@/modules/member/index";
@@ -58,7 +58,7 @@ app.use("/api", middleware.jwtDecoder);
 // Mount routes
 app.use("/api/auth", new AuthRouter().router);
 app.use("/api/auth/payment", new PaymentRouter().router);
-app.use("/api/admin", adminRouter);
+app.use("/api/admin", new AdminRouter().router);
 app.use("/api/members", new MemberRouter().router);
 app.use("/api/uploads", new UploadRouter().router);
 app.use("/api/gallery", new GalleryRouter().router);

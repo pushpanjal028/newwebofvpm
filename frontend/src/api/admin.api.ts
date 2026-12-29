@@ -1,7 +1,8 @@
 import { fetchWithAuth } from "./client";
 
 export const getAdminStats = async () => {
-  return await fetchWithAuth("/admin/stats");
+  const res = await fetchWithAuth("/admin/stats");
+  return res?.data ?? res;
 };
 
 export const getAdminMembers = async (params: {
@@ -19,19 +20,22 @@ export const getAdminMembers = async (params: {
   if (params.paymentStatus) query.append("paymentStatus", params.paymentStatus);
   if (params.approvalStatus) query.append("approvalStatus", params.approvalStatus);
 
-  return await fetchWithAuth(`/admin/members?${query.toString()}`);
+  const res = await fetchWithAuth(`/admin/members?${query.toString()}`);
+  return res?.data ?? res;
 };
 
 export const getAdminAuditLogs = async (page: number, limit: number) => {
-  return await fetchWithAuth(`/admin/audit-logs?page=${page}&limit=${limit}`);
+  const res = await fetchWithAuth(`/admin/audit-logs?page=${page}&limit=${limit}`);
+  return res?.data ?? res;
 };
 
 export const updateMemberDetails = async (id: string, memberData: Record<string, unknown>) => {
-  return await fetchWithAuth(`/admin/members/${id}`, {
+  const res = await fetchWithAuth(`/admin/members/${id}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(memberData),
   });
+  return { ...(res?.data ?? res), message: res?.message };
 };
 
 export const deleteMember = async (id: string) => {
@@ -41,32 +45,37 @@ export const deleteMember = async (id: string) => {
 };
 
 export const verifyPayment = async (id: string, status: "paid" | "rejected", rejectionReason?: string, notes?: string) => {
-  return await fetchWithAuth(`/admin/members/${id}/verify-payment`, {
+  const res = await fetchWithAuth(`/admin/members/${id}/verify-payment`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ status, rejectionReason, notes }),
   });
+  return { ...(res?.data ?? res), message: res?.message };
 };
 
 export const verifyMembership = async (id: string, status: "approved" | "rejected", rejectionReason?: string) => {
-  return await fetchWithAuth(`/admin/members/${id}/verify-membership`, {
+  const res = await fetchWithAuth(`/admin/members/${id}/verify-membership`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ status, rejectionReason }),
   });
+  return { ...(res?.data ?? res), message: res?.message };
 };
 
 export const getAdminCashbacks = async () => {
-  return await fetchWithAuth("/admin/cashbacks");
+  const res = await fetchWithAuth("/admin/cashbacks");
+  return res?.data ?? res;
 };
 
 export const getAdminAnalytics = async () => {
-  return await fetchWithAuth("/admin/analytics");
+  const res = await fetchWithAuth("/admin/analytics");
+  return res?.data ?? res;
 };
 
 // Cashback Management
 export const getCashbacks = async () => {
-  return await fetchWithAuth("/admin/cashbacks");
+  const res = await fetchWithAuth("/admin/cashbacks");
+  return res?.data ?? res;
 };
 
 export const updateCashbackStatus = async (
@@ -80,11 +89,12 @@ export const updateCashbackStatus = async (
     paidAmount?: number 
   }
 ) => {
-  return await fetchWithAuth(`/admin/cashbacks/${cashbackId}/status`, {
+  const res = await fetchWithAuth(`/admin/cashbacks/${cashbackId}/status`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
+  return { ...(res?.data ?? res), message: res?.message };
 };
 
 export const bulkPrintCards = async (userIds: string[]) => {
@@ -116,23 +126,26 @@ export const forceEmailVerification = async (id: string) => {
 };
 
 export const updateAccountStatus = async (id: string, status: string) => {
-  return await fetchWithAuth(`/admin/members/${id}/account-status`, {
+  const res = await fetchWithAuth(`/admin/members/${id}/account-status`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ status }),
   });
+  return { ...(res?.data ?? res), message: res?.message };
 };
 
 export const getAdmins = async () => {
-  return await fetchWithAuth("/admin/admins");
+  const res = await fetchWithAuth("/admin/admins");
+  return res?.data ?? res;
 };
 
 export const createAdmin = async (adminData: Record<string, unknown>) => {
-  return await fetchWithAuth("/admin/admins", {
+  const res = await fetchWithAuth("/admin/admins", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(adminData),
   });
+  return { ...(res?.data ?? res), message: res?.message };
 };
 
 export const updateAdminRole = async (id: string, role: string) => {
