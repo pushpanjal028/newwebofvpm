@@ -137,16 +137,17 @@ export const resendVerificationEmail = async (email: string) => {
 };
 
 export const loginUser = async (credentials: Record<string, unknown>) => {
-  const data = await fetchWithAuth("/auth/login", {
+  const res = await fetchWithAuth("/auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(credentials),
   });
-  if (data.token) {
-    setAuthToken(data.token);
-    setStoredUser(data.user);
+  const payload = res?.data ?? res;
+  if (payload.token) {
+    setAuthToken(payload.token);
+    setStoredUser(payload.user);
   }
-  return data;
+  return { ...payload, message: res.message };
 };
 
 export const submitContact = async (contactData: { from_name: string; from_email: string; message: string }) => {
@@ -158,15 +159,18 @@ export const submitContact = async (contactData: { from_name: string; from_email
 };
 
 export const getCurrentMemberProfile = async () => {
-  return await fetchWithAuth("/auth/me");
+  const res = await fetchWithAuth("/auth/me");
+  return res?.data ?? res;
 };
 
 export const updateMemberProfile = async (profileData: Record<string, unknown>) => {
-  return await fetchWithAuth("/auth/profile", {
+  const res = await fetchWithAuth("/auth/profile", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(profileData),
   });
+  const payload = res?.data ?? res;
+  return { ...payload, message: res.message };
 };
 
 export const changeMemberPassword = async (passwordData: Record<string, unknown>) => {
@@ -219,9 +223,10 @@ export const googleLogin = async (token: string) => {
   if (!res.ok) {
     throw new Error(data.message || "Google authentication failed");
   }
-  if (data.token) {
-    setAuthToken(data.token);
-    setStoredUser(data.user);
+  const payload = data?.data ?? data;
+  if (payload.token) {
+    setAuthToken(payload.token);
+    setStoredUser(payload.user);
   }
-  return data;
+  return { ...payload, success: data.success, message: data.message };
 };

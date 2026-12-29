@@ -53,3 +53,42 @@ export const ACCOUNT_STATUS = {
 
 export type AccountStatus =
   (typeof ACCOUNT_STATUS)[keyof typeof ACCOUNT_STATUS];
+
+export const MEMBER_CARD_STATUS = {
+  ACTIVE: "active",
+  REVOKED: "revoked",
+  EXPIRED: "expired",
+} as const;
+
+export type MemberCardStatus =
+  (typeof MEMBER_CARD_STATUS)[keyof typeof MEMBER_CARD_STATUS];
+
+export const MEMBER_CARD_EMAIL_STATUS = {
+  PENDING: "pending",
+  SENT: "sent",
+  FAILED: "failed",
+} as const;
+
+export type MemberCardEmailStatus =
+  (typeof MEMBER_CARD_EMAIL_STATUS)[keyof typeof MEMBER_CARD_EMAIL_STATUS];
+
+export const REFERRAL_STATUS = {
+  PENDING: "pending",
+  ELIGIBLE: "eligible",
+  REJECTED: "rejected",
+} as const;
+
+export type ReferralStatus =
+  (typeof REFERRAL_STATUS)[keyof typeof REFERRAL_STATUS];
+
+export const REFERRAL_SOURCE = {
+  CURRENT_SYSTEM: "current_system",
+  HISTORICAL_DATABASE: "historical_database",
+  HISTORICAL_REGISTRATION: "historical_registration",
+  HISTORICAL_REFERRAL_CODE: "historical_referral_code",
+  ADMIN_VERIFIED: "admin_verified",
+  MANUAL_CORRECTION: "manual_correction",
+} as const;
+
+export type ReferralSource =
+  (typeof REFERRAL_SOURCE)[keyof typeof REFERRAL_SOURCE];

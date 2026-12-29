@@ -3,9 +3,10 @@ import { fileURLToPath } from "node:url";
 import cors from "cors";
 import express, { type Application } from "express";
 import { envConfig } from "@/config/env";
+import { middleware } from "@/middleware/auth";
 import { globalErrorHandler } from "@/middleware/error-handler";
 import adminRouter from "@/modules/admin/index";
-import authRouter from "@/modules/auth/index";
+import { AuthRouter } from "@/modules/auth/index";
 import galleryRouter from "@/modules/gallery/index";
 import memberRouter from "@/modules/member/index";
 import paymentRouter from "@/modules/payment/index";
@@ -51,8 +52,11 @@ app.use(express.json());
 // Serve uploads directory statically (pointing to root uploads/)
 app.use("/uploads", express.static(path.join(__dirname, "../../uploads")));
 
+// Decode JWT once for all /api routes when a token is present
+app.use("/api", middleware.jwtDecoder);
+
 // Mount routes
-app.use("/api/auth", authRouter);
+app.use("/api/auth", new AuthRouter().router);
 app.use("/api/auth/payment", paymentRouter);
 app.use("/api/admin", adminRouter);
 app.use("/api/members", memberRouter);

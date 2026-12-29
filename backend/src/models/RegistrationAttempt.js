@@ -1,22 +1,3 @@
-import mongoose from "mongoose";
-
-const attemptSchema = new mongoose.Schema({
-  attemptId: {
-    type: String,
-    required: true,
-    unique: true,
-  },
-  keys: [
-    {
-      type: String,
-    },
-  ],
-  createdAt: {
-    type: Date,
-    default: Date.now,
-    expires: 86400, // Automatically delete abandoned attempts after 24 hours (86400 seconds)
-  },
-});
-
-const RegistrationAttempt = mongoose.models.RegistrationAttempt || mongoose.model("RegistrationAttempt", attemptSchema);
-export default RegistrationAttempt;
+// Compatibility bridge for unconverted legacy JS modules.
+// New TypeScript modules must import { RegistrationAttempt } from "@/db/models/registration-attempt".
+export { RegistrationAttempt as default } from "@/db/models/registration-attempt";
