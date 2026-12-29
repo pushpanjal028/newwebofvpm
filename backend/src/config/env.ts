@@ -29,6 +29,7 @@ const envSchema = z.object({
   EMAIL_PROVIDER: z.enum(["nodemailer", "aws"]).default("nodemailer"),
   FILE_STORAGE_PROVIDER: z.enum(["s3"]).default("s3"),
   PDF_PROVIDER: z.enum(["puppeteer"]).default("puppeteer"),
+  PUPPETEER_EXECUTABLE_PATH: z.string().optional(),
   TRANSLATION_PROVIDER: z.enum(["google"]).default("google"),
 
   // Auth & Security
