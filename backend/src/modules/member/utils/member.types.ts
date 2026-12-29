@@ -17,6 +17,16 @@ export interface MemberStatusParams extends ParamsDictionary {
   emailOrPhone: string;
 }
 
+export interface GetPublicMembersQuery {
+  page: number;
+  pageSize: number;
+  skips: number;
+  search?: string;
+  org?: string;
+  state?: string;
+  city?: string;
+}
+
 export interface PublicMemberDTO {
   _id: string;
   name: string;

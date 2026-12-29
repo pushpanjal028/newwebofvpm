@@ -4,14 +4,50 @@ import { ERROR_CODES } from "@/constants/error-codes";
 import { Gallery, type IGalleryDocument } from "@/db/models/gallery";
 import { AppError } from "@/helpers/app-error";
 import {
+  buildPaginatedResponse,
+  type PaginatedResponseData,
+} from "@/helpers/pagination";
+import {
+  createFacetPipeline,
+  type FacetPageResult,
+} from "@/helpers/query";
+import {
   GALLERY_CONFIG,
   GALLERY_RESPONSE_MESSAGES,
 } from "@/modules/gallery/utils/gallery.constant";
-import type { CreateGalleryPhotoBody } from "@/modules/gallery/utils/gallery.types";
+import { toGalleryPhotoListDTO } from "@/modules/gallery/utils/gallery.dto";
+import type {
+  CreateGalleryPhotoBody,
+  GalleryPhotoDTO,
+  GetGalleryPhotosQuery,
+} from "@/modules/gallery/utils/gallery.types";
 
 export const galleryHelper = {
-  async getPublicPhotos(): Promise<IGalleryDocument[]> {
-    return Gallery.find().sort({ createdAt: -1 });
+  async getPublicPhotos(
+    queryParams: GetGalleryPhotosQuery,
+  ): Promise<PaginatedResponseData<GalleryPhotoDTO>> {
+    const { page, pageSize, skips, category } = queryParams;
+    const matchStage =
+      category && category !== "All" ? [{ $match: { category } }] : [];
+
+    const facetResult = await Gallery.aggregate<
+      FacetPageResult<IGalleryDocument>
+    >([
+      ...matchStage,
+      { $sort: { createdAt: -1, _id: -1 } },
+      ...createFacetPipeline(page, skips, pageSize),
+    ]);
+
+    const firstPage = facetResult[0];
+    const items = firstPage?.items ?? [];
+    const total = firstPage?.total ?? 0;
+
+    return buildPaginatedResponse(
+      toGalleryPhotoListDTO(items),
+      total,
+      page,
+      pageSize,
+    );
   },
 
   async createPhoto(

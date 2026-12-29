@@ -9,10 +9,12 @@ import { apiClient } from "@/lib/api";
 import type {
   IAdminAccountRecord,
   IAdminAnalyticsDTO,
-  IAdminAuditLogsResultDTO,
+  IAdminAuditLogRecord,
+  IAdminAuditLogsParams,
   IAdminCashbackItem,
+  IAdminCashbacksParams,
+  IAdminMemberRecord,
   IAdminMembersParams,
-  IAdminMembersResultDTO,
   IAdminStatsDTO,
   ICreateAdminRequest,
   IUpdateCashbackStatusRequest,
@@ -39,13 +41,16 @@ import {
   API_ADMIN_STATS_URL,
 } from "@/module/admin/utils/constants";
 import type { ApiError, ApiResponse } from "@/types/api-response";
+import type { PaginatedResponse } from "@/types/pagination";
 
 export const useAdminStatsQuery = () => {
   return useQuery<IAdminStatsDTO, ApiError>({
     queryKey: ADMIN_STATS_QUERY_KEY,
-    queryFn: async () => {
-      const response =
-        await apiClient.get<TAdminStatsResponse>(API_ADMIN_STATS_URL);
+    queryFn: async ({ signal }) => {
+      const response = await apiClient.get<TAdminStatsResponse>(
+        API_ADMIN_STATS_URL,
+        { signal },
+      );
       return response.data.data;
     },
   });
@@ -55,15 +60,15 @@ export const useAdminMembersQuery = (
   params: IAdminMembersParams,
   enabled = true,
 ) => {
-  return useQuery<IAdminMembersResultDTO, ApiError>({
+  return useQuery<PaginatedResponse<IAdminMemberRecord>, ApiError>({
     queryKey: [...ADMIN_MEMBERS_QUERY_KEY, params],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const response = await apiClient.get<TAdminMembersResponse>(
         API_ADMIN_MEMBERS_URL,
         {
           params: {
             page: params.page,
-            limit: params.limit,
+            pageSize: params.pageSize,
             ...(params.search ? { search: params.search } : {}),
             ...(params.paymentStatus
               ? { paymentStatus: params.paymentStatus }
@@ -72,6 +77,7 @@ export const useAdminMembersQuery = (
               ? { approvalStatus: params.approvalStatus }
               : {}),
           },
+          signal,
         },
       );
       return response.data.data;
@@ -82,16 +88,21 @@ export const useAdminMembersQuery = (
 };
 
 export const useAdminAuditLogsQuery = (
-  page: number,
-  limit: number,
+  params: IAdminAuditLogsParams,
   enabled = true,
 ) => {
-  return useQuery<IAdminAuditLogsResultDTO, ApiError>({
-    queryKey: [...ADMIN_LOGS_QUERY_KEY, page, limit],
-    queryFn: async () => {
+  return useQuery<PaginatedResponse<IAdminAuditLogRecord>, ApiError>({
+    queryKey: [...ADMIN_LOGS_QUERY_KEY, params],
+    queryFn: async ({ signal }) => {
       const response = await apiClient.get<TAdminAuditLogsResponse>(
         API_ADMIN_AUDIT_LOGS_URL,
-        { params: { page, limit } },
+        {
+          params: {
+            page: params.page,
+            pageSize: params.pageSize,
+          },
+          signal,
+        },
       );
       return response.data.data;
     },
@@ -103,34 +114,49 @@ export const useAdminAuditLogsQuery = (
 export const useAdminAnalyticsQuery = () => {
   return useQuery<IAdminAnalyticsDTO, ApiError>({
     queryKey: ADMIN_ANALYTICS_QUERY_KEY,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const response = await apiClient.get<TAdminAnalyticsResponse>(
         API_ADMIN_ANALYTICS_URL,
+        { signal },
       );
       return response.data.data;
     },
   });
 };
 
-export const useAdminCashbacksQuery = (enabled = true) => {
-  return useQuery<IAdminCashbackItem[], ApiError>({
-    queryKey: ADMIN_CASHBACKS_QUERY_KEY,
-    queryFn: async () => {
+export const useAdminCashbacksQuery = (
+  params: IAdminCashbacksParams = { page: 1, pageSize: 25 },
+  enabled = true,
+) => {
+  return useQuery<PaginatedResponse<IAdminCashbackItem>, ApiError>({
+    queryKey: [...ADMIN_CASHBACKS_QUERY_KEY, params],
+    queryFn: async ({ signal }) => {
       const response = await apiClient.get<TAdminCashbacksResponse>(
         API_ADMIN_CASHBACKS_URL,
+        {
+          params: {
+            page: params.page,
+            pageSize: params.pageSize,
+            ...(params.status ? { status: params.status } : {}),
+          },
+          signal,
+        },
       );
       return response.data.data;
     },
     enabled,
+    placeholderData: keepPreviousData,
   });
 };
 
 export const useAdminAdminsQuery = (enabled = true) => {
   return useQuery<IAdminAccountRecord[], ApiError>({
     queryKey: ADMIN_ADMINS_QUERY_KEY,
-    queryFn: async () => {
-      const response =
-        await apiClient.get<TAdminAdminsResponse>(API_ADMIN_ADMINS_URL);
+    queryFn: async ({ signal }) => {
+      const response = await apiClient.get<TAdminAdminsResponse>(
+        API_ADMIN_ADMINS_URL,
+        { signal },
+      );
       return response.data.data;
     },
     enabled,
@@ -156,6 +182,7 @@ export const useUpdateMemberDetailsMutation = () => {
       return Promise.all([
         queryClient.invalidateQueries({ queryKey: ADMIN_MEMBERS_QUERY_KEY }),
         queryClient.invalidateQueries({ queryKey: ADMIN_STATS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: ADMIN_LOGS_QUERY_KEY }),
       ]);
     },
   });
@@ -175,6 +202,7 @@ export const useDeleteMemberMutation = () => {
       return Promise.all([
         queryClient.invalidateQueries({ queryKey: ADMIN_MEMBERS_QUERY_KEY }),
         queryClient.invalidateQueries({ queryKey: ADMIN_STATS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: ADMIN_LOGS_QUERY_KEY }),
       ]);
     },
   });
@@ -204,6 +232,7 @@ export const useVerifyPaymentMutation = () => {
       return Promise.all([
         queryClient.invalidateQueries({ queryKey: ADMIN_MEMBERS_QUERY_KEY }),
         queryClient.invalidateQueries({ queryKey: ADMIN_STATS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: ADMIN_LOGS_QUERY_KEY }),
       ]);
     },
   });
@@ -232,6 +261,7 @@ export const useVerifyMembershipMutation = () => {
       return Promise.all([
         queryClient.invalidateQueries({ queryKey: ADMIN_MEMBERS_QUERY_KEY }),
         queryClient.invalidateQueries({ queryKey: ADMIN_STATS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: ADMIN_LOGS_QUERY_KEY }),
       ]);
     },
   });
@@ -250,9 +280,12 @@ export const useUpdateCashbackStatusMutation = () => {
         return response.data;
       },
       onSuccess: () => {
-        return queryClient.invalidateQueries({
-          queryKey: ADMIN_CASHBACKS_QUERY_KEY,
-        });
+        return Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: ADMIN_CASHBACKS_QUERY_KEY,
+          }),
+          queryClient.invalidateQueries({ queryKey: ADMIN_LOGS_QUERY_KEY }),
+        ]);
       },
     },
   );
@@ -272,12 +305,17 @@ export const useBulkPrintCardsMutation = () => {
 };
 
 export const useResetMemberPasswordMutation = () => {
+  const queryClient = useQueryClient();
+
   return useMutation<ApiResponse<unknown>, ApiError, string>({
     mutationFn: async (id) => {
       const response = await apiClient.post<ApiResponse<unknown>>(
         `${API_ADMIN_MEMBERS_URL}/${id}/reset-password`,
       );
       return response.data;
+    },
+    onSuccess: () => {
+      return queryClient.invalidateQueries({ queryKey: ADMIN_LOGS_QUERY_KEY });
     },
   });
 };
@@ -293,9 +331,10 @@ export const useForceEmailVerificationMutation = () => {
       return response.data;
     },
     onSuccess: () => {
-      return queryClient.invalidateQueries({
-        queryKey: ADMIN_MEMBERS_QUERY_KEY,
-      });
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: ADMIN_MEMBERS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: ADMIN_LOGS_QUERY_KEY }),
+      ]);
     },
   });
 };
@@ -316,9 +355,10 @@ export const useUpdateAccountStatusMutation = () => {
       return response.data;
     },
     onSuccess: () => {
-      return queryClient.invalidateQueries({
-        queryKey: ADMIN_MEMBERS_QUERY_KEY,
-      });
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: ADMIN_MEMBERS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: ADMIN_LOGS_QUERY_KEY }),
+      ]);
     },
   });
 };
@@ -335,9 +375,10 @@ export const useCreateAdminMutation = () => {
       return response.data;
     },
     onSuccess: () => {
-      return queryClient.invalidateQueries({
-        queryKey: ADMIN_ADMINS_QUERY_KEY,
-      });
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: ADMIN_ADMINS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: ADMIN_LOGS_QUERY_KEY }),
+      ]);
     },
   });
 };
@@ -358,9 +399,10 @@ export const useUpdateAdminRoleMutation = () => {
       return response.data;
     },
     onSuccess: () => {
-      return queryClient.invalidateQueries({
-        queryKey: ADMIN_ADMINS_QUERY_KEY,
-      });
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: ADMIN_ADMINS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: ADMIN_LOGS_QUERY_KEY }),
+      ]);
     },
   });
 };
@@ -376,9 +418,10 @@ export const useDeleteAdminMutation = () => {
       return response.data;
     },
     onSuccess: () => {
-      return queryClient.invalidateQueries({
-        queryKey: ADMIN_ADMINS_QUERY_KEY,
-      });
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: ADMIN_ADMINS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: ADMIN_LOGS_QUERY_KEY }),
+      ]);
     },
   });
 };

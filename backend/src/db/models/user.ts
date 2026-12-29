@@ -148,6 +148,14 @@ const userSchema = new mongoose.Schema<IUserDocument>(
 );
 
 userSchema.index({ emailVerificationTokenHash: 1 }, { sparse: true });
+userSchema.index({ isAdmin: 1, createdAt: -1, _id: -1 });
+userSchema.index({
+  isAdmin: 1,
+  paymentStatus: 1,
+  approvalStatus: 1,
+  createdAt: -1,
+  _id: -1,
+});
 
 export const User: Model<IUserDocument> =
   (mongoose.models.User as Model<IUserDocument>) ||

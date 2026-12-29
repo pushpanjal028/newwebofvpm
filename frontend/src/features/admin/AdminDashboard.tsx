@@ -1,16 +1,18 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import React, { useState, useEffect, useCallback } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Users, CheckCircle2, XCircle, Clock, Search, LogOut,
-  SlidersHorizontal, Edit3, Trash2, Check, X, ShieldAlert, Eye, FileText, ChevronLeft, ChevronRight,
+  SlidersHorizontal, Edit3, Trash2, Check, X, ShieldAlert, Eye, FileText,
   Image as ImageIcon, Plus, Upload, Loader2
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import Pagination from "@/components/common/pagination/pagination";
 import ProtectedImage from "@/components/common/ProtectedImage";
 import { routes } from "@/config/routes";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useSignOut } from "@/hooks/use-sign-out";
 import {
   fetchSecureDocumentUrl,
@@ -38,6 +40,12 @@ import {
   useVerifyMembershipMutation,
   useVerifyPaymentMutation,
 } from "@/module/admin/hooks/use-admin";
+import {
+  ADMIN_PAGE_SIZE_OPTIONS,
+  buildAdminQueryString,
+  parseAdminPaging,
+  type TAdminTab,
+} from "@/module/admin/utils/admin-paging";
 import {
   useCreateGalleryPhotoMutation,
   useDeleteGalleryPhotoMutation,
@@ -96,7 +104,9 @@ interface EditMemberFormData {
 
 export default function AdminDashboard() {
   const router = useRouter();
-
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const initialPaging = parseAdminPaging(new URLSearchParams(searchParams?.toString() ?? ""));
 
   // Authentication check
   const { data: currentUserData, isLoading: authLoading, isError: authError } = useCurrentUser();
@@ -116,32 +126,82 @@ export default function AdminDashboard() {
     setCurrentAdmin(currentUserData);
   }, [authError, authLoading, currentUserData, router]);
 
-  // Tabs: "members", "logs", "gallery", "cashbacks", "admins", or "analytics"
-  const [activeTab, setActiveTab] = useState<"members" | "logs" | "gallery" | "cashbacks" | "admins" | "analytics">("analytics");
-
-  // Pagination & Filters
-  const [page, setPage] = useState(1);
+  // URL-synced tabs, pagination, & filters
+  const [activeTab, setActiveTab] = useState<TAdminTab>(initialPaging.tab);
+  const [page, setPage] = useState(initialPaging.page);
+  const [pageSize, setPageSize] = useState(initialPaging.pageSize);
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
-  const [search, setSearch] = useState("");
-  const [paymentFilter, setPaymentFilter] = useState("");
-  const [approvalFilter, setApprovalFilter] = useState("");
-  const [logPage, setLogPage] = useState(1);
+  const [search, setSearch] = useState(initialPaging.search);
+  const [paymentFilter, setPaymentFilter] = useState(initialPaging.paymentStatus);
+  const [approvalFilter, setApprovalFilter] = useState(initialPaging.approvalStatus);
+  const [logPage, setLogPage] = useState(initialPaging.logPage);
+  const [logPageSize, setLogPageSize] = useState(initialPaging.logPageSize);
+  const [galleryPage, setGalleryPage] = useState(1);
+  const [galleryPageSize, setGalleryPageSize] = useState(12);
 
-  // Admin queries (TanStack Query + apiClient)
+  const debouncedSearch = useDebouncedValue(search, 300);
+
+  // Sync URL query params when paging or filters change
+  const syncUrlParams = useCallback(
+    (overrides?: Partial<typeof initialPaging>) => {
+      const qs = buildAdminQueryString({
+        tab: overrides?.tab ?? activeTab,
+        page: overrides?.page ?? page,
+        pageSize: overrides?.pageSize ?? pageSize,
+        search: overrides?.search ?? debouncedSearch,
+        paymentStatus: overrides?.paymentStatus ?? paymentFilter,
+        approvalStatus: overrides?.approvalStatus ?? approvalFilter,
+        logPage: overrides?.logPage ?? logPage,
+        logPageSize: overrides?.logPageSize ?? logPageSize,
+      });
+      const target = qs ? `${pathname}?${qs}` : pathname;
+      router.replace(target, { scroll: false });
+    },
+    [
+      activeTab,
+      approvalFilter,
+      debouncedSearch,
+      logPage,
+      logPageSize,
+      page,
+      pageSize,
+      pathname,
+      paymentFilter,
+      router,
+    ],
+  );
+
+  useEffect(() => {
+    syncUrlParams();
+  }, [syncUrlParams]);
+
+  // Reset to page 1 when debounced search changes
+  const handleSearchChange = (value: string) => {
+    setSearch(value);
+    setPage(1);
+  };
+
+  // Admin queries (TanStack Query + apiClient + $facet pagination)
   const statsQuery = useAdminStatsQuery();
   const analyticsQuery = useAdminAnalyticsQuery();
   const membersQuery = useAdminMembersQuery(
     {
       page,
-      limit: 8,
-      search,
+      pageSize,
+      search: debouncedSearch,
       paymentStatus: paymentFilter,
       approvalStatus: approvalFilter,
     },
     activeTab === "members",
   );
-  const auditLogsQuery = useAdminAuditLogsQuery(logPage, 10, activeTab === "logs");
-  const galleryQuery = useGalleryPhotosQuery();
+  const auditLogsQuery = useAdminAuditLogsQuery(
+    { page: logPage, pageSize: logPageSize },
+    activeTab === "logs",
+  );
+  const galleryQuery = useGalleryPhotosQuery(
+    { page: galleryPage, pageSize: galleryPageSize },
+    activeTab === "gallery",
+  );
   const adminsQuery = useAdminAdminsQuery(activeTab === "admins");
 
   // Mutations
@@ -167,17 +227,20 @@ export default function AdminDashboard() {
     approvedMembers: 0,
     rejectedMembers: 0,
   };
-  const members = membersQuery.data?.members ?? [];
-  const totalPages = membersQuery.data?.totalPages ?? 1;
-  const totalMembers = membersQuery.data?.total ?? 0;
-  const loading = membersQuery.isLoading;
+  const members = membersQuery.data?.data ?? [];
+  const membersPagination = membersQuery.data?.pagination;
+  const totalPages = membersPagination?.totalPages ?? 1;
+  const totalMembers = membersPagination?.totalCount ?? 0;
+  const loading = membersQuery.isPending;
   const bulkPrintLoading = bulkPrintCardsMutation.isPending;
   const analytics = analyticsQuery.data ?? null;
-  const analyticsLoading = analyticsQuery.isLoading;
-  const auditLogs = auditLogsQuery.data?.logs ?? [];
-  const logTotalPages = auditLogsQuery.data?.totalPages ?? 1;
-  const galleryPhotos = galleryQuery.data ?? [];
-  const galleryLoading = galleryQuery.isLoading;
+  const analyticsLoading = analyticsQuery.isPending;
+  const auditLogs = auditLogsQuery.data?.data ?? [];
+  const logsPagination = auditLogsQuery.data?.pagination;
+  const logTotalPages = logsPagination?.totalPages ?? 1;
+  const galleryPhotos = galleryQuery.data?.data ?? [];
+  const galleryPagination = galleryQuery.data?.pagination;
+  const galleryLoading = galleryQuery.isPending;
   const admins = adminsQuery.data ?? [];
 
   // Photo Gallery Management State
@@ -911,7 +974,7 @@ export default function AdminDashboard() {
                   type="text"
                   placeholder="Search by name, organization, state, city, phone..."
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => handleSearchChange(e.target.value)}
                   className="w-full bg-slate-50 border rounded-xl py-2 pl-10 pr-4 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500/20 transition-all text-slate-800"
                 />
               </div>
@@ -1154,28 +1217,20 @@ export default function AdminDashboard() {
               </div>
 
               {/* Pagination Controls */}
-              {totalPages > 1 && (
-                <div className="bg-slate-50/50 border-t py-4 px-6 flex justify-between items-center">
-                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                    Page {page} of {totalPages} ({totalMembers} entries)
-                  </span>
-                  <div className="flex gap-1">
-                    <button
-                      onClick={() => setPage((p) => Math.max(p - 1, 1))}
-                      disabled={page === 1}
-                      className="p-1.5 bg-white border rounded-lg hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                    >
-                      <ChevronLeft className="h-4 w-4" />
-                    </button>
-                    <button
-                      onClick={() => setPage((p) => Math.min(p + 1, totalPages))}
-                      disabled={page === totalPages}
-                      className="p-1.5 bg-white border rounded-lg hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                    >
-                      <ChevronRight className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
+              {membersPagination && totalMembers > 0 && (
+                <Pagination
+                  page={page}
+                  pageSize={pageSize}
+                  totalPages={totalPages}
+                  totalItems={totalMembers}
+                  handlePageChange={setPage}
+                  handlePageSizeChange={(nextSize) => {
+                    setPageSize(nextSize);
+                    setPage(1);
+                  }}
+                  pageSizeOptions={[...ADMIN_PAGE_SIZE_OPTIONS]}
+                  disabled={membersQuery.isFetching}
+                />
               )}
             </div>
           </div>
@@ -1250,28 +1305,20 @@ export default function AdminDashboard() {
               </div>
 
               {/* Log Pagination */}
-              {logTotalPages > 1 && (
-                <div className="bg-slate-50/50 border-t py-4 px-6 flex justify-between items-center">
-                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                    Page {logPage} of {logTotalPages}
-                  </span>
-                  <div className="flex gap-1">
-                    <button
-                      onClick={() => setLogPage((p) => Math.max(p - 1, 1))}
-                      disabled={logPage === 1}
-                      className="p-1.5 bg-white border rounded-lg hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                    >
-                      <ChevronLeft className="h-4 w-4" />
-                    </button>
-                    <button
-                      onClick={() => setLogPage((p) => Math.min(p + 1, logTotalPages))}
-                      disabled={logPage === logTotalPages}
-                      className="p-1.5 bg-white border rounded-lg hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                    >
-                      <ChevronRight className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
+              {logsPagination && logsPagination.totalCount > 0 && (
+                <Pagination
+                  page={logPage}
+                  pageSize={logPageSize}
+                  totalPages={logTotalPages}
+                  totalItems={logsPagination.totalCount}
+                  handlePageChange={setLogPage}
+                  handlePageSizeChange={(nextSize) => {
+                    setLogPageSize(nextSize);
+                    setLogPage(1);
+                  }}
+                  pageSizeOptions={[...ADMIN_PAGE_SIZE_OPTIONS]}
+                  disabled={auditLogsQuery.isFetching}
+                />
               )}
             </div>
           </div>
@@ -1426,7 +1473,7 @@ export default function AdminDashboard() {
             <div className="bg-white border rounded-3xl p-6 md:p-8 space-y-6 shadow-sm">
               <div className="flex justify-between items-center border-b pb-4">
                 <h3 className="text-base font-black text-slate-900">
-                  Current Public Gallery Photos ({galleryPhotos.length})
+                  Current Public Gallery Photos ({galleryPagination?.totalCount ?? galleryPhotos.length})
                 </h3>
                 <button
                   onClick={fetchGalleryPhotos}
@@ -1488,6 +1535,22 @@ export default function AdminDashboard() {
                     </div>
                   ))}
                 </div>
+              )}
+
+              {galleryPagination && galleryPagination.totalCount > 0 && (
+                <Pagination
+                  page={galleryPage}
+                  pageSize={galleryPageSize}
+                  totalPages={galleryPagination.totalPages}
+                  totalItems={galleryPagination.totalCount}
+                  handlePageChange={setGalleryPage}
+                  handlePageSizeChange={(nextSize) => {
+                    setGalleryPageSize(nextSize);
+                    setGalleryPage(1);
+                  }}
+                  pageSizeOptions={[12, 24, 48]}
+                  disabled={galleryQuery.isFetching}
+                />
               )}
             </div>
           </div>

@@ -4,34 +4,46 @@ import { useState } from "react";
 import Link from "next/link";
 import { Users, ShieldCheck, Loader2, Search, MapPin, Building, CreditCard } from "lucide-react";
 import { motion } from "framer-motion";
+import InfiniteScroll from "@/components/common/infinite-scroll/infinite-scroll";
 import Tilt from "@/components/ui/Tilt";
 import { routes } from "@/config/routes";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { getErrorMessage } from "@/lib/utils/get-error-message";
 import { getUploadUrl } from "@/lib/utils/storage-url";
-import { usePublicMembersQuery } from "@/module/members/hooks/use-members";
+import { useInfinitePublicMembersQuery } from "@/module/members/hooks/use-members";
 
 export default function Members() {
-  const { data: members = [], isLoading: loading, error: queryError, refetch } = usePublicMembersQuery();
-  const error = queryError ? getErrorMessage(queryError, "Failed to fetch directory from the server.") : "";
-
-  // Filter states
+  // Filter states (debounced for server-side $facet filtering)
   const [searchName, setSearchName] = useState("");
   const [searchOrg, setSearchOrg] = useState("");
   const [searchState, setSearchState] = useState("");
   const [searchCity, setSearchCity] = useState("");
 
-  const fetchMembersList = () => {
-    void refetch();
-  };
+  const debouncedSearch = useDebouncedValue(searchName, 300);
+  const debouncedOrg = useDebouncedValue(searchOrg, 300);
+  const debouncedState = useDebouncedValue(searchState, 300);
+  const debouncedCity = useDebouncedValue(searchCity, 300);
 
-  // Filtering logic
-  const filteredMembers = members.filter((member) => {
-    const matchName = member.name.toLowerCase().includes(searchName.toLowerCase());
-    const matchOrg = (member.organization || "").toLowerCase().includes(searchOrg.toLowerCase());
-    const matchState = (member.state || "").toLowerCase().includes(searchState.toLowerCase());
-    const matchCity = (member.city || "").toLowerCase().includes(searchCity.toLowerCase());
-    return matchName && matchOrg && matchState && matchCity;
+  const query = useInfinitePublicMembersQuery({
+    pageSize: 12,
+    search: debouncedSearch,
+    org: debouncedOrg,
+    state: debouncedState,
+    city: debouncedCity,
   });
+
+  const filteredMembers = query.data?.pages.flatMap((page) => page.data) ?? [];
+  const totalCount =
+    query.data?.pages[0]?.pagination.totalCount ?? filteredMembers.length;
+  const loading = query.isPending;
+  const error =
+    query.isError && !query.data
+      ? getErrorMessage(query.error, "Failed to fetch directory from the server.")
+      : "";
+
+  const fetchMembersList = () => {
+    void query.refetch();
+  };
 
   return (
     <div className="py-24 bg-slate-50 dark:bg-[#030712] text-slate-800 dark:text-slate-100 transition-colors duration-300 min-h-screen relative overflow-hidden">
@@ -141,7 +153,7 @@ export default function Members() {
             <div className="text-center">
               <span className="inline-flex items-center space-x-1.5 bg-green-50 border border-green-200 rounded-full px-4 py-1 text-xs font-bold text-green-700">
                 <ShieldCheck className="h-4 w-4" />
-                <span>{filteredMembers.length} Active Verified Press Members</span>
+                <span>{totalCount} Active Verified Press Members</span>
               </span>
             </div>
 
@@ -208,6 +220,20 @@ export default function Members() {
                 </Tilt>
               ))}
             </div>
+
+            <InfiniteScroll
+              hasNextPage={Boolean(query.hasNextPage)}
+              isFetching={query.isFetching}
+              error={
+                query.isError && query.data
+                  ? getErrorMessage(query.error)
+                  : undefined
+              }
+              onLoadMore={() =>
+                query.fetchNextPage({ cancelRefetch: false })
+              }
+              emptyLabel="All verified press members loaded."
+            />
           </div>
         )}
       </div>

@@ -3,12 +3,10 @@ import httpStatus from "http-status";
 import { ERROR_CODES } from "@/constants/error-codes";
 import { SuccessResponse } from "@/helpers/api-response";
 import { AppError } from "@/helpers/app-error";
+import { parsePaginationParams } from "@/helpers/query";
 import { galleryHelper } from "@/modules/gallery/helpers/gallery.helper";
 import { GALLERY_RESPONSE_MESSAGES } from "@/modules/gallery/utils/gallery.constant";
-import {
-  toGalleryPhotoDTO,
-  toGalleryPhotoListDTO,
-} from "@/modules/gallery/utils/gallery.dto";
+import { toGalleryPhotoDTO } from "@/modules/gallery/utils/gallery.dto";
 import type { TGalleryController } from "@/modules/gallery/utils/gallery.types";
 
 function getAuthenticatedAdminId(req: Request): string {
@@ -25,14 +23,26 @@ function getAuthenticatedAdminId(req: Request): string {
 
 export class GalleryController {
   public getPublicPhotos: TGalleryController["getPublicPhotos"] = async (
-    _req,
+    req,
     res,
   ) => {
-    const photos = await galleryHelper.getPublicPhotos();
+    const { page, pageSize, skips } = parsePaginationParams(
+      req.query.page,
+      req.query.pageSize ?? req.query.limit,
+    );
+    const category =
+      typeof req.query.category === "string" ? req.query.category.trim() : "";
+
+    const photos = await galleryHelper.getPublicPhotos({
+      page,
+      pageSize,
+      skips,
+      ...(category ? { category } : {}),
+    });
 
     return SuccessResponse(res, httpStatus.OK, {
       message: GALLERY_RESPONSE_MESSAGES.PHOTOS_FETCHED,
-      data: toGalleryPhotoListDTO(photos),
+      data: photos,
     });
   };
 

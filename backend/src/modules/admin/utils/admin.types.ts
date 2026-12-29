@@ -5,6 +5,7 @@ import type { ICashback } from "@/db/models/cashback";
 import type { IMemberCard } from "@/db/models/member-card";
 import type { IPaymentDetails } from "@/db/models/payment-details";
 import type { IUser } from "@/db/models/user";
+import type { PaginatedResponseData } from "@/helpers/pagination";
 import type {
   AccountStatus,
   AdminReferralEmailType,
@@ -20,7 +21,8 @@ export interface AdminResourceParams extends ParamsDictionary {
 
 export interface GetAdminMembersQuery {
   page: number;
-  limit: number;
+  pageSize: number;
+  skips: number;
   search: string;
   paymentStatus: string;
   approvalStatus: string;
@@ -28,7 +30,15 @@ export interface GetAdminMembersQuery {
 
 export interface GetAuditLogsQuery {
   page: number;
-  limit: number;
+  pageSize: number;
+  skips: number;
+}
+
+export interface GetAdminCashbacksQuery {
+  page: number;
+  pageSize: number;
+  skips: number;
+  status?: string;
 }
 
 export interface UpdateMemberDetailsBody {
@@ -102,21 +112,12 @@ export type SanitizedUserDTO = Omit<IUser, "password"> & {
   memberCard?: IMemberCard | null;
 };
 
-export interface AdminMembersPageDTO {
-  members: SanitizedUserDTO[];
-  page: number;
-  limit: number;
-  totalPages: number;
-  total: number;
-}
+export type AdminMembersPageDTO = PaginatedResponseData<SanitizedUserDTO>;
 
-export interface AuditLogsPageDTO {
-  logs: IAuditLogDocument[];
-  page: number;
-  limit: number;
-  totalPages: number;
-  total: number;
-}
+export type AuditLogsPageDTO = PaginatedResponseData<IAuditLogDocument>;
+
+export type AdminCashbacksPageDTO =
+  PaginatedResponseData<AdminCashbackWithDetailsDTO>;
 
 export interface CashbackReferredMemberDTO {
   _id?: unknown;

@@ -6,6 +6,11 @@ import { PaymentDetails } from "@/db/models/payment-details";
 import { Referral } from "@/db/models/referral";
 import type { IUserDocument } from "@/db/models/user";
 import { AppError } from "@/helpers/app-error";
+import { buildPaginatedResponse } from "@/helpers/pagination";
+import {
+  createFacetPipeline,
+  type FacetPageResult,
+} from "@/helpers/query";
 import { auditHelper } from "@/modules/admin/helpers/audit.helper";
 import {
   ADMIN_RESPONSE_MESSAGES,
@@ -17,8 +22,10 @@ import {
   type ApprovalStatus,
 } from "@/modules/admin/utils/admin.enum";
 import type {
+  AdminCashbacksPageDTO,
   AdminCashbackWithDetailsDTO,
   CashbackReferredMemberDTO,
+  GetAdminCashbacksQuery,
   UpdateCashbackStatusBody,
 } from "@/modules/admin/utils/admin.types";
 
@@ -40,16 +47,36 @@ interface PopulatedReferredUser {
 }
 
 export const cashbackAdminHelper = {
-  async getCashbacks(): Promise<AdminCashbackWithDetailsDTO[]> {
-    const cashbacks = await Cashback.find()
-      .populate<{
-        coordinatorId: PopulatedCoordinator | null;
-      }>("coordinatorId", "name email phone coordinatorCode")
-      .sort({ createdAt: -1 })
-      .lean();
+  async getCashbacks(
+    params: GetAdminCashbacksQuery,
+  ): Promise<AdminCashbacksPageDTO> {
+    const { page, pageSize, skips, status } = params;
+    const matchStage = status ? [{ $match: { status } }] : [];
 
-    return Promise.all(
-      cashbacks.map(async (cashback) => {
+    const facetResult = await Cashback.aggregate<
+      FacetPageResult<ICashbackDocument>
+    >([
+      ...matchStage,
+      { $sort: { createdAt: -1, _id: -1 } },
+      ...createFacetPipeline(page, skips, pageSize),
+    ]);
+
+    const firstPage = facetResult[0];
+    const rawItems = firstPage?.items ?? [];
+    const total = firstPage?.total ?? 0;
+
+    const populatedCashbacks =
+      rawItems.length > 0
+        ? await Cashback.populate<{
+            coordinatorId: PopulatedCoordinator | null;
+          }>(rawItems, {
+            path: "coordinatorId",
+            select: "name email phone coordinatorCode",
+          })
+        : [];
+
+    const enrichedCashbacks: AdminCashbackWithDetailsDTO[] = await Promise.all(
+      populatedCashbacks.map(async (cashback) => {
         let paymentDetails = null;
         let referredMembers: CashbackReferredMemberDTO[] = [];
 
@@ -93,6 +120,8 @@ export const cashbackAdminHelper = {
         };
       }),
     );
+
+    return buildPaginatedResponse(enrichedCashbacks, total, page, pageSize);
   },
 
   async updateCashbackStatus(

@@ -1,4 +1,5 @@
 import type { ApiResponse } from "@/types/api-response";
+import type { PaginatedResponse } from "@/types/pagination";
 
 export interface IAdminStatsDTO {
   totalRegistrations: number;
@@ -35,18 +36,21 @@ export interface IAdminMemberRecord {
 
 export interface IAdminMembersParams {
   page: number;
-  limit: number;
+  pageSize: number;
   search?: string;
   paymentStatus?: string;
   approvalStatus?: string;
 }
 
-export interface IAdminMembersResultDTO {
-  members: IAdminMemberRecord[];
+export interface IAdminAuditLogsParams {
   page: number;
-  limit: number;
-  totalPages: number;
-  total: number;
+  pageSize: number;
+}
+
+export interface IAdminCashbacksParams {
+  page: number;
+  pageSize: number;
+  status?: string;
 }
 
 export interface IAdminAuditLogRecord {
@@ -56,11 +60,6 @@ export interface IAdminAuditLogRecord {
   targetUserId?: { name?: string; email?: string } | null;
   details?: Record<string, unknown>;
   createdAt: string;
-}
-
-export interface IAdminAuditLogsResultDTO {
-  logs: IAdminAuditLogRecord[];
-  totalPages: number;
 }
 
 export interface IAdminAnalyticsDTO {
@@ -131,8 +130,14 @@ export interface ICreateAdminRequest {
 }
 
 export type TAdminStatsResponse = ApiResponse<IAdminStatsDTO>;
-export type TAdminMembersResponse = ApiResponse<IAdminMembersResultDTO>;
-export type TAdminAuditLogsResponse = ApiResponse<IAdminAuditLogsResultDTO>;
+export type TAdminMembersResponse = ApiResponse<
+  PaginatedResponse<IAdminMemberRecord>
+>;
+export type TAdminAuditLogsResponse = ApiResponse<
+  PaginatedResponse<IAdminAuditLogRecord>
+>;
 export type TAdminAnalyticsResponse = ApiResponse<IAdminAnalyticsDTO>;
-export type TAdminCashbacksResponse = ApiResponse<IAdminCashbackItem[]>;
+export type TAdminCashbacksResponse = ApiResponse<
+  PaginatedResponse<IAdminCashbackItem>
+>;
 export type TAdminAdminsResponse = ApiResponse<IAdminAccountRecord[]>;

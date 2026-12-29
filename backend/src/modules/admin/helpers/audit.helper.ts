@@ -1,7 +1,15 @@
 import type { Types } from "mongoose";
-import { AuditLog } from "@/db/models/audit-log";
+import { AuditLog, type IAuditLogDocument } from "@/db/models/audit-log";
 import type { IUserDocument } from "@/db/models/user";
-import type { AuditLogsPageDTO } from "@/modules/admin/utils/admin.types";
+import { buildPaginatedResponse } from "@/helpers/pagination";
+import {
+  createFacetPipeline,
+  type FacetPageResult,
+} from "@/helpers/query";
+import type {
+  AuditLogsPageDTO,
+  GetAuditLogsQuery,
+} from "@/modules/admin/utils/admin.types";
 
 export const auditHelper = {
   async logAdminAction(
@@ -32,28 +40,28 @@ export const auditHelper = {
     }
   },
 
-  async getAuditLogs(params: {
-    page: number;
-    limit: number;
-  }): Promise<AuditLogsPageDTO> {
-    const { page, limit } = params;
-    const skipIndex = (page - 1) * limit;
+  async getAuditLogs(params: GetAuditLogsQuery): Promise<AuditLogsPageDTO> {
+    const { page, pageSize, skips } = params;
 
-    const [total, logs] = await Promise.all([
-      AuditLog.countDocuments(),
-      AuditLog.find()
-        .populate("targetUserId", "name email")
-        .sort({ createdAt: -1 })
-        .skip(skipIndex)
-        .limit(limit),
+    const facetResult = await AuditLog.aggregate<
+      FacetPageResult<IAuditLogDocument>
+    >([
+      { $sort: { createdAt: -1, _id: -1 } },
+      ...createFacetPipeline(page, skips, pageSize),
     ]);
 
-    return {
-      logs,
-      page,
-      limit,
-      totalPages: Math.ceil(total / limit),
-      total,
-    };
+    const firstPage = facetResult[0];
+    const rawItems = firstPage?.items ?? [];
+    const total = firstPage?.total ?? 0;
+
+    const logs =
+      rawItems.length > 0
+        ? await AuditLog.populate(rawItems, {
+            path: "targetUserId",
+            select: "name email",
+          })
+        : [];
+
+    return buildPaginatedResponse(logs, total, page, pageSize);
   },
 };

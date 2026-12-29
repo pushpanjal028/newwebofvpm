@@ -1,12 +1,18 @@
-import { useQuery } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+} from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api";
 import type {
   ICoordinatorDashboardDTO,
+  IListPublicMembersParams,
   IMemberStatusDTO,
   IPublicMemberDTO,
   IVerifiedMemberDTO,
   TCoordinatorDashboardResponse,
+  TInfiniteMembersParams,
   TMemberStatusResponse,
   TPublicMembersResponse,
   TVerifiedMemberResponse,
@@ -22,15 +28,64 @@ import {
   PUBLIC_MEMBERS_QUERY_KEY,
 } from "@/module/members/utils/constants";
 import type { ApiError } from "@/types/api-response";
+import type { PaginatedResponse } from "@/types/pagination";
 
-export const usePublicMembersQuery = () => {
-  return useQuery<IPublicMemberDTO[], ApiError>({
-    queryKey: PUBLIC_MEMBERS_QUERY_KEY,
-    queryFn: async () => {
-      const response =
-        await apiClient.get<TPublicMembersResponse>(API_MEMBERS_URL);
+export const usePublicMembersQuery = (
+  params: IListPublicMembersParams = { page: 1, pageSize: 25 },
+) => {
+  return useQuery<PaginatedResponse<IPublicMemberDTO>, ApiError>({
+    queryKey: [...PUBLIC_MEMBERS_QUERY_KEY, params],
+    queryFn: async ({ signal }) => {
+      const response = await apiClient.get<TPublicMembersResponse>(
+        API_MEMBERS_URL,
+        {
+          params: {
+            page: params.page ?? 1,
+            pageSize: params.pageSize ?? 25,
+            ...(params.search ? { search: params.search } : {}),
+            ...(params.org ? { org: params.org } : {}),
+            ...(params.state ? { state: params.state } : {}),
+            ...(params.city ? { city: params.city } : {}),
+          },
+          signal,
+        },
+      );
       return response.data.data;
     },
+    placeholderData: keepPreviousData,
+  });
+};
+
+export const useInfinitePublicMembersQuery = (
+  filters: TInfiniteMembersParams = {},
+) => {
+  return useInfiniteQuery<
+    PaginatedResponse<IPublicMemberDTO>,
+    ApiError
+  >({
+    queryKey: [...PUBLIC_MEMBERS_QUERY_KEY, "infinite", filters],
+    initialPageParam: 1,
+    queryFn: async ({ pageParam, signal }) => {
+      const response = await apiClient.get<TPublicMembersResponse>(
+        API_MEMBERS_URL,
+        {
+          params: {
+            page: pageParam,
+            pageSize: filters.pageSize ?? 12,
+            ...(filters.search ? { search: filters.search } : {}),
+            ...(filters.org ? { org: filters.org } : {}),
+            ...(filters.state ? { state: filters.state } : {}),
+            ...(filters.city ? { city: filters.city } : {}),
+          },
+          signal,
+        },
+      );
+      return response.data.data;
+    },
+    getNextPageParam: (lastPage) =>
+      lastPage.pagination.hasNextPage
+        ? (lastPage.pagination.nextPage ?? undefined)
+        : undefined,
   });
 };
 

@@ -8,6 +8,11 @@ import { MemberCard } from "@/db/models/member-card";
 import { User, type IUserDocument } from "@/db/models/user";
 import { AppError } from "@/helpers/app-error";
 import { escapeRegExp } from "@/helpers/common";
+import { buildPaginatedResponse } from "@/helpers/pagination";
+import {
+  createFacetPipeline,
+  type FacetPageResult,
+} from "@/helpers/query";
 import { auditHelper } from "@/modules/admin/helpers/audit.helper";
 import { cardStorageHelper } from "@/modules/admin/helpers/card-storage.helper";
 import { processReferralEligibilityHook } from "@/modules/admin/helpers/referral-hook.helper";
@@ -50,7 +55,8 @@ export const memberAdminHelper = {
   async getMembers(
     queryParams: GetAdminMembersQuery,
   ): Promise<AdminMembersPageDTO> {
-    const { page, limit, search, paymentStatus, approvalStatus } = queryParams;
+    const { page, pageSize, skips, search, paymentStatus, approvalStatus } =
+      queryParams;
     const query: Record<string, unknown> = { isAdmin: false };
 
     if (search) {
@@ -73,24 +79,26 @@ export const memberAdminHelper = {
       query.approvalStatus = approvalStatus;
     }
 
-    const skipIndex = (page - 1) * limit;
-
-    const [total, members] = await Promise.all([
-      User.countDocuments(query),
-      User.find(query)
-        .sort({ createdAt: -1 })
-        .skip(skipIndex)
-        .limit(limit)
-        .select("-password")
-        .lean(),
+    const facetResult = await User.aggregate<
+      FacetPageResult<Omit<IUserDocument, "password">>
+    >([
+      { $match: query },
+      { $sort: { createdAt: -1, _id: -1 } },
+      { $project: { password: 0 } },
+      ...createFacetPipeline(page, skips, pageSize),
     ]);
 
-    const memberIds = members.map((m) => m._id);
-    const memberCards = await MemberCard.find({
-      userId: { $in: memberIds },
-    }).lean();
+    const firstPage = facetResult[0];
+    const items = firstPage?.items ?? [];
+    const total = firstPage?.total ?? 0;
 
-    const membersWithCards: SanitizedUserDTO[] = members.map((member) => {
+    const memberIds = items.map((m) => m._id);
+    const memberCards =
+      memberIds.length > 0
+        ? await MemberCard.find({ userId: { $in: memberIds } }).lean()
+        : [];
+
+    const membersWithCards: SanitizedUserDTO[] = items.map((member) => {
       const card =
         memberCards.find(
           (c) => c.userId.toString() === member._id.toString(),
@@ -98,13 +106,7 @@ export const memberAdminHelper = {
       return toSanitizedUserDTO(member, card);
     });
 
-    return {
-      members: membersWithCards,
-      page,
-      limit,
-      totalPages: Math.ceil(total / limit),
-      total,
-    };
+    return buildPaginatedResponse(membersWithCards, total, page, pageSize);
   },
 
   async updateMemberDetails(

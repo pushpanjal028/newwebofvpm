@@ -3,10 +3,12 @@
 import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Image, X, ZoomIn, Loader2 } from "lucide-react";
+import InfiniteScroll from "@/components/common/infinite-scroll/infinite-scroll";
 import Tilt from "@/components/ui/Tilt";
 import { resolveAssetSrc } from "@/lib/utils/cn";
+import { getErrorMessage } from "@/lib/utils/get-error-message";
 import { getUploadUrl } from "@/lib/utils/storage-url";
-import { useGalleryPhotosQuery } from "@/module/gallery/hooks/use-gallery";
+import { useInfiniteGalleryPhotosQuery } from "@/module/gallery/hooks/use-gallery";
 
 import img1 from "@/assets/uppic.jpg";
 import img2 from "@/assets/uppic.jpg2.jpg";
@@ -34,25 +36,29 @@ const defaultImages: GalleryItem[] = [
 export default function Gallery() {
   const [selectedImg, setSelectedImg] = useState<{ url: string; title: string } | null>(null);
   const [selectedCategory, setSelectedCategory] = useState("All");
-  const { data: apiPhotos, isLoading: loading } = useGalleryPhotosQuery();
+  const galleryQuery = useInfiniteGalleryPhotosQuery({
+    pageSize: 12,
+    ...(selectedCategory !== "All" ? { category: selectedCategory } : {}),
+  });
+  const loading = galleryQuery.isPending;
 
-  const dbPhotos = useMemo<GalleryItem[]>(() => {
-    if (apiPhotos && apiPhotos.length > 0) {
-      const mapped = apiPhotos.map((item) => ({
-        _id: item._id,
-        url: getUploadUrl(item.imageUrl || ""),
-        title: item.title || "",
-        category: item.category || "Events",
-      }));
-      return [...mapped, ...defaultImages];
+  const displayImages = useMemo<GalleryItem[]>(() => {
+    const apiPhotos =
+      galleryQuery.data?.pages.flatMap((page) => page.data) ?? [];
+    const mappedDb = apiPhotos.map((item) => ({
+      _id: item._id,
+      url: getUploadUrl(item.imageUrl || ""),
+      title: item.title || "",
+      category: item.category || "Events",
+    }));
+    const filteredDefaults = defaultImages.filter(
+      (img) => selectedCategory === "All" || img.category === selectedCategory,
+    );
+    if (!galleryQuery.hasNextPage) {
+      return [...mappedDb, ...filteredDefaults];
     }
-    return defaultImages;
-  }, [apiPhotos]);
-
-
-  const displayImages = dbPhotos.filter(
-    (img) => selectedCategory === "All" || img.category === selectedCategory
-  );
+    return mappedDb;
+  }, [galleryQuery.data?.pages, galleryQuery.hasNextPage, selectedCategory]);
 
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -160,6 +166,22 @@ export default function Gallery() {
               </motion.div>
             ))}
           </motion.div>
+        )}
+
+        {(galleryQuery.hasNextPage || (galleryQuery.data?.pages.length ?? 0) > 1) && (
+          <InfiniteScroll
+            hasNextPage={Boolean(galleryQuery.hasNextPage)}
+            isFetching={galleryQuery.isFetching}
+            error={
+              galleryQuery.isError && galleryQuery.data
+                ? getErrorMessage(galleryQuery.error)
+                : undefined
+            }
+            onLoadMore={() =>
+              galleryQuery.fetchNextPage({ cancelRefetch: false })
+            }
+            emptyLabel="All gallery photos loaded."
+          />
         )}
       </div>
 

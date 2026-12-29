@@ -1,4 +1,16 @@
 import type { ApiResponse } from "@/types/api-response";
+import type { PaginatedResponse } from "@/types/pagination";
+
+export interface IListPublicMembersParams {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  org?: string;
+  state?: string;
+  city?: string;
+}
+
+export type TInfiniteMembersParams = Omit<IListPublicMembersParams, "page">;
 
 export interface IPublicMemberDTO {
   _id: string;
@@ -70,7 +82,9 @@ export interface ICoordinatorDashboardDTO {
   history?: ICoordinatorHistoryItem[];
 }
 
-export type TPublicMembersResponse = ApiResponse<IPublicMemberDTO[]>;
+export type TPublicMembersResponse = ApiResponse<
+  PaginatedResponse<IPublicMemberDTO>
+>;
 export type TVerifiedMemberResponse = ApiResponse<IVerifiedMemberDTO>;
 export type TMemberStatusResponse = ApiResponse<IMemberStatusDTO>;
 export type TCoordinatorDashboardResponse =

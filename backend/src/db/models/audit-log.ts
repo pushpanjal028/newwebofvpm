@@ -56,6 +56,8 @@ const auditLogSchema = new mongoose.Schema<IAuditLogDocument>(
   { timestamps: true },
 );
 
+auditLogSchema.index({ createdAt: -1, _id: -1 });
+
 export const AuditLog: Model<IAuditLogDocument> =
   (mongoose.models.AuditLog as Model<IAuditLogDocument>) ||
   mongoose.model<IAuditLogDocument>("AuditLog", auditLogSchema);

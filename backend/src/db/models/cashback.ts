@@ -64,6 +64,7 @@ const cashbackSchema = new mongoose.Schema<ICashbackDocument>(
 
 // A coordinator can only earn one cashback per threshold (e.g. one for 10 referrals)
 cashbackSchema.index({ coordinatorId: 1, threshold: 1 }, { unique: true });
+cashbackSchema.index({ createdAt: -1, _id: -1 });
 
 export const Cashback: Model<ICashbackDocument> =
   (mongoose.models.Cashback as Model<ICashbackDocument>) ||

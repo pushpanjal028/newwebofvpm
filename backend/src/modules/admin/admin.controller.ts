@@ -4,6 +4,7 @@ import { ERROR_CODES } from "@/constants/error-codes";
 import type { IUserDocument } from "@/db/models/user";
 import { SuccessResponse } from "@/helpers/api-response";
 import { AppError } from "@/helpers/app-error";
+import { parsePaginationParams } from "@/helpers/query";
 import { adminHelper } from "@/modules/admin/helpers/admin.helper";
 import {
   ADMIN_CONFIG,
@@ -49,12 +50,11 @@ export class AdminController {
   };
 
   public getMembers: TAdminController["getMembers"] = async (req, res) => {
-    const page =
-      Number.parseInt(String(req.query.page ?? ""), 10) ||
-      ADMIN_CONFIG.DEFAULT_PAGE;
-    const limit =
-      Number.parseInt(String(req.query.limit ?? ""), 10) ||
-      ADMIN_CONFIG.DEFAULT_LIMIT;
+    const { page, pageSize, skips } = parsePaginationParams(
+      req.query.page,
+      req.query.pageSize ?? req.query.limit,
+      ADMIN_CONFIG.DEFAULT_LIMIT,
+    );
     const search = typeof req.query.search === "string" ? req.query.search : "";
     const paymentStatus =
       typeof req.query.paymentStatus === "string"
@@ -67,7 +67,8 @@ export class AdminController {
 
     const result = await adminHelper.getMembers({
       page,
-      limit,
+      pageSize,
+      skips,
       search,
       paymentStatus,
       approvalStatus,
@@ -80,14 +81,13 @@ export class AdminController {
   };
 
   public getAuditLogs: TAdminController["getAuditLogs"] = async (req, res) => {
-    const page =
-      Number.parseInt(String(req.query.page ?? ""), 10) ||
-      ADMIN_CONFIG.DEFAULT_PAGE;
-    const limit =
-      Number.parseInt(String(req.query.limit ?? ""), 10) ||
-      ADMIN_CONFIG.DEFAULT_LIMIT;
+    const { page, pageSize, skips } = parsePaginationParams(
+      req.query.page,
+      req.query.pageSize ?? req.query.limit,
+      ADMIN_CONFIG.DEFAULT_LIMIT,
+    );
 
-    const result = await adminHelper.getAuditLogs({ page, limit });
+    const result = await adminHelper.getAuditLogs({ page, pageSize, skips });
 
     return SuccessResponse(res, httpStatus.OK, {
       message: ADMIN_RESPONSE_MESSAGES.AUDIT_LOGS_FETCHED,
@@ -260,8 +260,20 @@ export class AdminController {
   // Cashbacks
   // ===========================================================================
 
-  public getCashbacks: TAdminController["getCashbacks"] = async (_req, res) => {
-    const cashbacks = await adminHelper.getCashbacks();
+  public getCashbacks: TAdminController["getCashbacks"] = async (req, res) => {
+    const { page, pageSize, skips } = parsePaginationParams(
+      req.query.page,
+      req.query.pageSize ?? req.query.limit,
+    );
+    const status =
+      typeof req.query.status === "string" ? req.query.status.trim() : "";
+
+    const cashbacks = await adminHelper.getCashbacks({
+      page,
+      pageSize,
+      skips,
+      ...(status ? { status } : {}),
+    });
 
     return SuccessResponse(res, httpStatus.OK, {
       message: ADMIN_RESPONSE_MESSAGES.CASHBACKS_FETCHED,

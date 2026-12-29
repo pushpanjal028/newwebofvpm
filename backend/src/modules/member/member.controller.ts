@@ -3,12 +3,12 @@ import httpStatus from "http-status";
 import { ERROR_CODES } from "@/constants/error-codes";
 import { SuccessResponse } from "@/helpers/api-response";
 import { AppError } from "@/helpers/app-error";
+import { parsePaginationParams } from "@/helpers/query";
 import { memberHelper } from "@/modules/member/helpers/member.helper";
 import { MEMBER_RESPONSE_MESSAGES } from "@/modules/member/utils/member.constant";
 import {
   toCoordinatorDashboardDTO,
   toMemberStatusDTO,
-  toPublicMemberListDTO,
 } from "@/modules/member/utils/member.dto";
 import type { TMemberController } from "@/modules/member/utils/member.types";
 
@@ -26,14 +26,34 @@ function getAuthenticatedUserId(req: Request): string {
 
 export class MemberController {
   public getPublicMembers: TMemberController["getPublicMembers"] = async (
-    _req,
+    req,
     res,
   ) => {
-    const members = await memberHelper.getPublicMembers();
+    const { page, pageSize, skips } = parsePaginationParams(
+      req.query.page,
+      req.query.pageSize ?? req.query.limit,
+    );
+    const search =
+      typeof req.query.search === "string" ? req.query.search : undefined;
+    const org = typeof req.query.org === "string" ? req.query.org : undefined;
+    const state =
+      typeof req.query.state === "string" ? req.query.state : undefined;
+    const city =
+      typeof req.query.city === "string" ? req.query.city : undefined;
+
+    const result = await memberHelper.getPublicMembers({
+      page,
+      pageSize,
+      skips,
+      search,
+      org,
+      state,
+      city,
+    });
 
     return SuccessResponse(res, httpStatus.OK, {
       message: MEMBER_RESPONSE_MESSAGES.PUBLIC_MEMBERS_FETCHED,
-      data: toPublicMemberListDTO(members),
+      data: result,
     });
   };
 

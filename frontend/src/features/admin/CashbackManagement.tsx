@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 
+import Pagination from "@/components/common/pagination/pagination";
 import { getErrorMessage } from "@/lib/utils/get-error-message";
 import { getUploadUrl } from "@/lib/utils/storage-url";
 import {
@@ -12,11 +13,13 @@ import {
 import type { IAdminCashbackItem } from "@/module/admin/types";
 
 export const CashbackManagement = () => {
-  const {
-    data: cashbacks = [],
-    isLoading: loading,
-    error: cashbacksError,
-  } = useAdminCashbacksQuery();
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const cashbacksQuery = useAdminCashbacksQuery({ page, pageSize });
+  const cashbacks = cashbacksQuery.data?.data ?? [];
+  const pagination = cashbacksQuery.data?.pagination;
+  const loading = cashbacksQuery.isPending;
+  const cashbacksError = cashbacksQuery.error;
   const updateCashbackStatusMutation = useUpdateCashbackStatusMutation();
 
   const [selectedCashback, setSelectedCashback] = useState<IAdminCashbackItem | null>(null);
@@ -143,6 +146,21 @@ export const CashbackManagement = () => {
             </tbody>
           </table>
         </div>
+        {pagination && pagination.totalCount > 0 && (
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            totalPages={pagination.totalPages}
+            totalItems={pagination.totalCount}
+            handlePageChange={setPage}
+            handlePageSizeChange={(nextSize) => {
+              setPageSize(nextSize);
+              setPage(1);
+            }}
+            pageSizeOptions={[10, 25, 50]}
+            disabled={cashbacksQuery.isFetching}
+          />
+        )}
       </div>
 
       {/* Management Modal */}
