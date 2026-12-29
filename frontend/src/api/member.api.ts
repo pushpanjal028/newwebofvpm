@@ -1,17 +1,23 @@
 import { fetchWithAuth } from "./client";
 
 export const getPublicMembers = async () => {
-  return await fetchWithAuth("/members");
+  const res = await fetchWithAuth("/members");
+  return res?.data ?? res;
 };
 
 export const getPublicVerification = async (membershipId: string) => {
-  return await fetchWithAuth(`/members/verify/${membershipId}`);
+  const res = await fetchWithAuth(`/members/verify/${membershipId}`);
+  return res?.data ?? res;
 };
 
 export const getMemberStatus = async (emailOrPhone: string) => {
-  return await fetchWithAuth(`/members/status/${encodeURIComponent(emailOrPhone)}`);
+  const res = await fetchWithAuth(
+    `/members/status/${encodeURIComponent(emailOrPhone)}`,
+  );
+  return res?.data ?? res;
 };
 
 export const getCoordinatorDashboard = async () => {
-  return await fetchWithAuth("/members/coordinator");
+  const res = await fetchWithAuth("/members/coordinator");
+  return res?.data ?? res;
 };

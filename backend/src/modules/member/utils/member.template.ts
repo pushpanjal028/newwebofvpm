@@ -1,81 +1,40 @@
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
-import { fileStorageProvider } from "@/providers/file-storage";
-import { pdfProvider } from "@/providers/pdf";
-import { translationProvider } from "@/providers/translation";
+export interface MemberCardHtmlParams {
+  membershipId?: string;
+  nameHi: string;
+  designationHi: string;
+  addressHi: string;
+  phone?: string;
+  logoBase64: string;
+  photoBase64: string;
+  sigBase64: string;
+  validFromStr?: string;
+  validUntilStr?: string;
+}
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+export interface MemberCardEmailContent {
+  subject: string;
+  text: string;
+}
 
-const getBase64Image = (filePath) => {
-  try {
-    if (fs.existsSync(filePath)) {
-      const ext = path.extname(filePath).replace('.', '') || 'png';
-      const base64 = fs.readFileSync(filePath, 'base64');
-      return `data:image/${ext};base64,${base64}`;
-    }
-  } catch (e) {
-    console.error('Error reading image for base64:', e);
-  }
-  return '';
-};
+export const buildMemberCardEmail = (
+  memberName: string,
+): MemberCardEmailContent => ({
+  subject: "VPMH Member I-Card",
+  text: `Dear ${memberName},\n\nYour Vishwa Patrakar Mahasangh Member I-Card has been generated successfully.\n\nPlease find your official Member I-Card attached to this email.\n\nRegards,\nVishwa Patrakar Mahasangh`,
+});
 
-const translateToHindi = async (text) => {
-  return translationProvider.translateText(text, { from: 'en', to: 'hi' });
-};
-
-export const generateCardPDF = async (memberData) => {
-  // Translate fields to Hindi
-  const nameHi = await translateToHindi(memberData.name);
-  const designationHi = await translateToHindi(memberData.designation);
-  const cityHi = await translateToHindi(memberData.city);
-  const stateHi = await translateToHindi(memberData.state);
-  
-  const addressHi = [cityHi, stateHi].filter(Boolean).join(', ');
-  // Load Logo
-  const logoPath = path.join(__dirname, '../../../../frontend/src/assets/logo perfect.png');
-  const logoBase64 = getBase64Image(logoPath);
-
-  // Load Photo
-  let photoBase64 = '';
-  if (memberData.localPhotoPath && !memberData.localPhotoPath.startsWith('http')) {
-    if (process.env.AWS_BUCKET_NAME) {
-      try {
-        const url = await fileStorageProvider.generatePresignedGetUrl(memberData.localPhotoPath);
-        const response = await fetch(url);
-        const arrayBuffer = await response.arrayBuffer();
-        const ext = path.extname(memberData.localPhotoPath).replace('.', '') || 'png';
-        photoBase64 = `data:image/${ext};base64,${Buffer.from(arrayBuffer).toString('base64')}`;
-      } catch (e) {
-        console.error("Error fetching photo from S3 URL:", e);
-      }
-    } else {
-      // Fix leading slashes or /uploads/ paths which break path.join
-      const cleanPath = memberData.localPhotoPath.replace(/^[\/\\]?uploads[\/\\]/, '').replace(/^[\/\\]/, '');
-      const photoPath = path.join(__dirname, '../../../../backend/uploads', cleanPath);
-      console.log("Looking for photo at:", photoPath);
-      photoBase64 = getBase64Image(photoPath);
-    }
-  } else if (memberData.localPhotoPath && memberData.localPhotoPath.startsWith('http')) {
-    try {
-      const response = await fetch(memberData.localPhotoPath);
-      const arrayBuffer = await response.arrayBuffer();
-      // Try to determine extension from content-type or URL
-      const contentType = response.headers.get('content-type') || 'image/png';
-      photoBase64 = `data:${contentType};base64,${Buffer.from(arrayBuffer).toString('base64')}`;
-    } catch (e) {
-      console.error("Error fetching photo from HTTP URL:", e);
-    }
-  } else if (memberData.photoUrl && memberData.photoUrl.startsWith('data:')) {
-    photoBase64 = memberData.photoUrl;
-  }
-
-  // Load Signature Image
-  const sigPath = path.join(__dirname, '../../../../frontend/src/assets/signatures.png');
-  const sigBase64 = getBase64Image(sigPath);
-
-  const htmlContent = `
+export const buildMemberIdCardHtml = ({
+  membershipId,
+  nameHi,
+  designationHi,
+  addressHi,
+  phone,
+  logoBase64,
+  photoBase64,
+  sigBase64,
+  validFromStr,
+  validUntilStr,
+}: MemberCardHtmlParams): string => `
   <!DOCTYPE html>
   <html lang="en">
     <head>
@@ -98,27 +57,26 @@ export const generateCardPDF = async (memberData) => {
           align-items: center;
           background: #fff;
           width: 550px;
-          height: 900px; /* Increased from 850px to prevent cutoff */
+          height: 900px;
         }
         
         .card-wrapper {
           background-color: white;
           border: 1px solid #000;
           width: 530px;
-          height: 880px; /* Increased from 800px to give more room */
+          height: 880px;
           position: relative;
           overflow: hidden;
           margin: auto;
         }
 
-        /* Top Left Quarter Circle for PRESS */
         .press-corner {
           position: absolute;
           top: 0;
           left: 0;
           width: 130px;
           height: 130px;
-          background-color: #d12222; /* Deep red matching VPMH */
+          background-color: #d12222;
           border-radius: 0 0 100% 0;
           z-index: 5;
         }
@@ -127,7 +85,7 @@ export const generateCardPDF = async (memberData) => {
           position: absolute;
           top: 50px;
           left: 20px;
-          color: #fde047; /* Yellow */
+          color: #fde047;
           font-weight: 900;
           font-size: 22px;
           transform: rotate(-45deg);
@@ -135,7 +93,6 @@ export const generateCardPDF = async (memberData) => {
           text-shadow: 1px 1px 2px rgba(0,0,0,0.4);
         }
 
-        /* Top Right R.No. */
         .r-no {
           position: absolute;
           top: 10px;
@@ -145,11 +102,10 @@ export const generateCardPDF = async (memberData) => {
           font-weight: 800;
         }
 
-        /* Header Content */
         .header-content {
           text-align: center;
-          padding-top: 20px; /* Reduced padding */
-          padding-left: 100px; /* Shift entire block right to clear corner */
+          padding-top: 20px;
+          padding-left: 100px;
           padding-right: 20px;
           position: relative;
           z-index: 10;
@@ -168,7 +124,7 @@ export const generateCardPDF = async (memberData) => {
         }
 
         .main-title {
-          font-size: 30px; /* Reduced from 34px */
+          font-size: 30px;
           font-weight: bold;
           color: #d12222;
           margin: 0;
@@ -176,31 +132,30 @@ export const generateCardPDF = async (memberData) => {
         }
 
         .sub-title {
-          font-size: 12px; /* Reduced from 14px */
+          font-size: 12px;
           font-weight: bold;
-          color: #0d226a; /* Darker Blue */
-          margin: -2px 0 0 0; /* Pass pass me kro */
+          color: #0d226a;
+          margin: -2px 0 0 0;
           line-height: 1.1;
           font-family: 'Tiro Devanagari Hindi', serif;
         }
 
         .tertiary-title {
-          font-size: 18px; /* Reduced from 21px */
+          font-size: 18px;
           font-weight: bold;
           color: #d12222;
-          margin: 2px 0 0 0; /* Pass pass me kro */
+          margin: 2px 0 0 0;
           line-height: 1.1;
           font-family: 'Tiro Devanagari Hindi', serif;
         }
 
         .contact-info {
           font-size: 10px;
-          color: #444; /* Greyish */
+          color: #444;
           font-weight: normal;
           margin: 2px 0 0 0;
         }
 
-        /* Faint curved borders in background */
         .bg-curve-top {
           position: absolute;
           top: 150px;
@@ -212,14 +167,13 @@ export const generateCardPDF = async (memberData) => {
           z-index: 1;
         }
 
-        /* Central Body */
         .body-section {
           position: relative;
           z-index: 10;
           display: flex;
-          margin-top: 75px; /* Increased to prevent photo overlapping curve */
+          margin-top: 75px;
           padding: 0 40px;
-          gap: 20px; /* Reduced gap */
+          gap: 20px;
           align-items: flex-start;
           min-height: 140px;
         }
@@ -236,8 +190,8 @@ export const generateCardPDF = async (memberData) => {
         }
 
         .photo-box {
-          width: 95px; /* Reduced from 100px */
-          height: 120px; /* Reduced from 125px */
+          width: 95px;
+          height: 120px;
           border: 1px solid #d12222;
           background: #fff;
           display: flex;
@@ -266,12 +220,12 @@ export const generateCardPDF = async (memberData) => {
         
         .info-row {
           display: flex;
-          margin-bottom: 7px; /* Reduced from 9px */
-          font-size: 14px; /* Reduced from 15px */
+          margin-bottom: 7px;
+          font-size: 14px;
         }
         
         .info-label {
-          width: 85px; /* Reduced from 95px */
+          width: 85px;
           color: #d12222;
           font-weight: bold;
           font-family: 'Tiro Devanagari Hindi', serif;
@@ -287,14 +241,13 @@ export const generateCardPDF = async (memberData) => {
           font-weight: bold;
           color: #000;
           flex: 1;
-          border-bottom: 1.5px dotted #3b82f6; /* Blue dotted line */
+          border-bottom: 1.5px dotted #3b82f6;
           padding-bottom: 2px;
         }
 
-        /* Signatures */
         .signatures-wrapper {
-          margin-top: 10px; /* Reduced from 15px */
-          padding: 0 60px; /* Brings the image inward, pulling signatures closer together */
+          margin-top: 10px;
+          padding: 0 60px;
           position: relative;
           z-index: 10;
         }
@@ -313,8 +266,8 @@ export const generateCardPDF = async (memberData) => {
         .signatures-titles {
           display: flex;
           justify-content: space-between;
-          padding: 0 15px; /* Align text perfectly under the stamps/signatures */
-          margin-top: -5px; /* Pull text close to the signatures */
+          padding: 0 15px;
+          margin-top: -5px;
         }
 
         .sig-title {
@@ -326,19 +279,18 @@ export const generateCardPDF = async (memberData) => {
 
         .hr-line {
           border-top: 2px solid #000;
-          margin: 10px 30px; /* Reduced from 15px */
+          margin: 10px 30px;
           position: relative;
           z-index: 10;
         }
 
-        /* Registration Text */
         .registration-text {
           text-align: center;
           font-family: 'Tiro Devanagari Hindi', serif;
-          font-size: 14px; /* Reduced from 15px */
+          font-size: 14px;
           color: #1e3a8a;
           font-weight: bold;
-          margin: 6px 20px; /* Reduced from 10px */
+          margin: 6px 20px;
           line-height: 1.5;
           position: relative;
           z-index: 10;
@@ -348,10 +300,9 @@ export const generateCardPDF = async (memberData) => {
           text-decoration: underline;
         }
 
-        /* Validity Badge */
         .validity-container {
           text-align: center;
-          margin: 10px 0; /* Reduced from 15px */
+          margin: 10px 0;
           position: relative;
           z-index: 10;
         }
@@ -363,11 +314,10 @@ export const generateCardPDF = async (memberData) => {
           padding: 4px 25px;
           color: #d12222;
           font-weight: bold;
-          font-size: 13px; /* Reduced from 14px */
+          font-size: 13px;
           background: #fff;
         }
 
-        /* Terms and Conditions */
         .terms-section {
           padding: 0 30px;
           position: relative;
@@ -386,9 +336,9 @@ export const generateCardPDF = async (memberData) => {
         
         .terms-list {
           font-family: 'Tiro Devanagari Hindi', serif;
-          font-size: 11px; /* Reduced from 12px */
+          font-size: 11px;
           color: #000;
-          line-height: 1.4; /* Reduced from 1.6 */
+          line-height: 1.4;
           font-weight: 500;
         }
         
@@ -398,13 +348,12 @@ export const generateCardPDF = async (memberData) => {
         }
         
         .terms-list li {
-          margin-bottom: 3px; /* Reduced from 6px */
+          margin-bottom: 3px;
         }
 
-        /* Footer Contacts */
         .footer-hr {
           border-top: 1px solid #d1d5db;
-          margin: 10px 30px 5px 30px; /* Reduced from 15px */
+          margin: 10px 30px 5px 30px;
           position: relative;
           z-index: 10;
         }
@@ -442,7 +391,7 @@ export const generateCardPDF = async (memberData) => {
         
         <div class="header-content">
           <div class="header-top-row">
-            ${logoBase64 ? `<img src="${logoBase64}" alt="Logo" class="logo-img" />` : ''}
+            ${logoBase64 ? `<img src="${logoBase64}" alt="Logo" class="logo-img" />` : ""}
             <h1 class="main-title">विश्व पत्रकार महासंघ</h1>
           </div>
           <p class="sub-title">(पत्रकारों का वैश्विक पंजीकृत संगठन) का उपक्रम</p>
@@ -454,20 +403,21 @@ export const generateCardPDF = async (memberData) => {
         <div class="bg-curve-top"></div>
         
         <div class="body-section">
-          ${logoBase64 ? `<img src="${logoBase64}" class="watermark" />` : ''}
+          ${logoBase64 ? `<img src="${logoBase64}" class="watermark" />` : ""}
           
           <div class="photo-box">
-            ${photoBase64
-      ? `<img src="${photoBase64}" alt="Photo" />`
-      : `<div class="photo-unavailable">फोटो<br/>उपलब्ध नहीं</div>`
-    }
+            ${
+              photoBase64
+                ? `<img src="${photoBase64}" alt="Photo" />`
+                : `<div class="photo-unavailable">फोटो<br/>उपलब्ध नहीं</div>`
+            }
           </div>
           
           <div class="info-list">
             <div class="info-row">
               <div class="info-label">आई कार्ड संख्या</div>
               <div class="info-colon">:</div>
-              <div class="info-value">${(memberData.membershipId || '').toLowerCase()}</div>
+              <div class="info-value">${(membershipId || "").toLowerCase()}</div>
             </div>
             <div class="info-row">
               <div class="info-label">नाम</div>
@@ -492,7 +442,7 @@ export const generateCardPDF = async (memberData) => {
             <div class="info-row">
               <div class="info-label">मो. नं</div>
               <div class="info-colon">:</div>
-              <div class="info-value">${memberData.phone || ''}</div>
+              <div class="info-value">${phone || ""}</div>
             </div>
           </div>
         </div>
@@ -516,7 +466,7 @@ export const generateCardPDF = async (memberData) => {
         
         <div class="validity-container">
           <div class="validity-badge">
-            कार्ड वैधता ${memberData.validFromStr || '01/01/2026'} से ${memberData.validUntilStr || '31/12/2026'} तक
+            कार्ड वैधता ${validFromStr || "01/01/2026"} से ${validUntilStr || "31/12/2026"} तक
           </div>
         </div>
         
@@ -543,16 +493,3 @@ export const generateCardPDF = async (memberData) => {
     </body>
   </html>
   `;
-
-  try {
-    return await pdfProvider.renderHtmlToPdf(htmlContent, {
-      width: '550px',
-      height: '1050px',
-      printBackground: true,
-      margin: { top: '0px', bottom: '0px', left: '0px', right: '0px' }
-    });
-  } catch (error) {
-    console.error("Error generating PDF with Puppeteer:", error);
-    throw error;
-  }
-};

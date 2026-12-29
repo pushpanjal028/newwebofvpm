@@ -22,3 +22,14 @@ export const validateQuery = <T>(schema: ZodType<T>): RequestHandler => {
     next();
   };
 };
+
+/**
+ * Validates `req.params` against a Zod schema.
+ * Any `ZodError` propagates to `globalErrorHandler`.
+ */
+export const validateParams = <T>(schema: ZodType<T>): RequestHandler => {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    schema.parse(req.params ?? {});
+    next();
+  };
+};

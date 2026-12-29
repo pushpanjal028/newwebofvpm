@@ -102,3 +102,14 @@ export const PAYMENT_DETAILS_VERIFICATION_STATUS = {
 
 export type PaymentDetailsVerificationStatus =
   (typeof PAYMENT_DETAILS_VERIFICATION_STATUS)[keyof typeof PAYMENT_DETAILS_VERIFICATION_STATUS];
+
+export const CASHBACK_STATUS = {
+  PENDING: "pending",
+  ELIGIBLE: "eligible",
+  PROCESSING: "processing",
+  PAID: "paid",
+  REJECTED: "rejected",
+} as const;
+
+export type CashbackStatus =
+  (typeof CASHBACK_STATUS)[keyof typeof CASHBACK_STATUS];

@@ -1,26 +1,3 @@
-import mongoose from "mongoose";
-
-const rewardConfigSchema = new mongoose.Schema(
-  {
-    requiredReferrals: {
-      type: Number,
-      default: 10,
-    },
-    grossCashback: {
-      type: Number,
-      default: 200,
-    },
-    processingFee: {
-      type: Number,
-      default: 0,
-    },
-    active: {
-      type: Boolean,
-      default: true,
-    },
-  },
-  { timestamps: true }
-);
-
-const RewardConfig = mongoose.models.RewardConfig || mongoose.model("RewardConfig", rewardConfigSchema);
-export default RewardConfig;
+// Compatibility bridge for unconverted legacy JS modules.
+// New TypeScript modules must import { RewardConfig } from "@/db/models/reward-config".
+export { RewardConfig as default } from "@/db/models/reward-config";
