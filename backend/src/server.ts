@@ -1,16 +1,9 @@
-import dns from "node:dns/promises";
 import bcrypt from "bcryptjs";
-import mongoose from "mongoose";
 import app from "@/app";
 import { envConfig } from "@/config/env";
-import { APPROVAL_STATUS, PAYMENT_STATUS } from "@/enums/common.enum";
+import { connectDB } from "@/db";
 import { User } from "@/db/models/user";
-
-try {
-  dns.setServers(["8.8.8.8", "1.1.1.1"]);
-} catch {
-  // Ignore DNS config failures
-}
+import { APPROVAL_STATUS, PAYMENT_STATUS } from "@/enums/common.enum";
 
 const seedAdmin = async (): Promise<void> => {
   try {
@@ -43,14 +36,16 @@ const seedAdmin = async (): Promise<void> => {
   }
 };
 
-mongoose
-  .connect(envConfig.DB_URI)
-  .then(async () => {
-    console.log("✅ MongoDB Connected");
-    await seedAdmin();
-  })
-  .catch((err) => console.log("❌ MongoDB Error:", err));
+const bootstrap = async (): Promise<void> => {
+  await connectDB();
+  await seedAdmin();
 
-app.listen(envConfig.PORT, () => {
-  console.log(`🚀 Server running on port ${envConfig.PORT}`);
+  app.listen(envConfig.PORT, () => {
+    console.log(`🚀 Server running on port ${envConfig.PORT}`);
+  });
+};
+
+bootstrap().catch((err) => {
+  console.error("❌ Failed to start server:", err);
+  process.exit(1);
 });

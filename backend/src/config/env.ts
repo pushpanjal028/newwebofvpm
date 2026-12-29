@@ -21,8 +21,8 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(5000),
 
   // Database
+  DB_PATH: z.string().min(1).optional(),
   MONGO_URI: z.string().min(1).optional(),
-  MONGO_URI_TEST: z.string().min(1).optional(),
 
   // Active Provider Selectors
   AUTH_PROVIDER: z.enum(["google", "workos"]).default("google"),
@@ -71,21 +71,16 @@ if (!parsed.success) {
   throw new Error("Environment variable validation failed");
 }
 
-const envData = parsed.data;
-const dbUri =
-  envData.NODE_ENV === SERVER_ENV.TEST
-    ? (envData.MONGO_URI_TEST ?? envData.MONGO_URI)
-    : envData.MONGO_URI;
+const { MONGO_URI, ...envData } = parsed.data;
+const dbPath = envData.DB_PATH ?? MONGO_URI;
 
-if (!dbUri) {
-  throw new Error(
-    "Missing database URI: set MONGO_URI (or MONGO_URI_TEST when NODE_ENV=test)",
-  );
+if (!dbPath) {
+  throw new Error("Missing database URI: set DB_PATH");
 }
 
 export const envConfig = {
   ...envData,
-  DB_URI: dbUri,
+  DB_PATH: dbPath,
 } as const;
 
 export default envConfig;

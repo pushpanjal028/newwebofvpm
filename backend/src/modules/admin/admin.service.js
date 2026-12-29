@@ -4,7 +4,7 @@ import Referral from "@/models/Referral";
 import Cashback from "@/models/Cashback";
 import RewardConfig from "@/models/RewardConfig";
 import PaymentDetails from "@/models/PaymentDetails";
-import mongoose from "mongoose";
+import { runInTransaction } from "@/db/transaction";
 import { emailProvider } from "@/providers/email";
 import MemberCard from "@/models/MemberCard";
 import { generateCardPDF } from "@/modules/member/cardGenerator.service";
@@ -298,107 +298,102 @@ export const verifyPaymentService = async (adminUser, id, { status, rejectionRea
 
 // Isolated Hook for Referral Eligibility & Cashback
 async function processReferralEligibilityHook(userId) {
-  const session = await mongoose.startSession();
   let emailData = null; // Store email tasks for AFTER commit
 
   try {
-    session.startTransaction();
+    emailData = await runInTransaction(async (session) => {
+      // 1. Atomically claim the pending referral
+      const referralUpdateResult = await Referral.updateOne(
+        { referredUserId: userId, status: "pending" },
+        { $set: { status: "eligible", paymentStatus: "paid", eligibleAt: new Date() } },
+        { session },
+      );
 
-    // 1. Atomically claim the pending referral
-    const referralUpdateResult = await Referral.updateOne(
-      { referredUserId: userId, status: "pending" },
-      { $set: { status: "eligible", paymentStatus: "paid", eligibleAt: new Date() } },
-      { session }
-    );
+      // If no document was modified, the referral was already processed or doesn't exist
+      if (referralUpdateResult.modifiedCount !== 1) {
+        return null;
+      }
 
-    // If no document was modified, the referral was already processed or doesn't exist
-    if (referralUpdateResult.modifiedCount !== 1) {
-      await session.abortTransaction();
-      session.endSession();
-      return;
-    }
+      // We modified exactly one referral. Now check the coordinator's count.
+      const referral = await Referral.findOne({
+        referredUserId: userId,
+        status: "eligible",
+      }).session(session);
+      if (!referral) {
+        return null;
+      }
 
-    // We modified exactly one referral. Now check the coordinator's count.
-    const referral = await Referral.findOne({ referredUserId: userId, status: "eligible" }).session(session);
-    if (!referral) {
-      await session.abortTransaction();
-      session.endSession();
-      return;
-    }
+      const coordinatorId = referral.coordinatorId;
+      const coordinator = await User.findById(coordinatorId).session(session);
 
-    const coordinatorId = referral.coordinatorId;
-    const coordinator = await User.findById(coordinatorId).session(session);
-
-    const eligibleCount = await Referral.countDocuments({
-      coordinatorId,
-      status: "eligible"
-    }).session(session);
-
-    // Fetch dynamic reward configuration
-    let config = await RewardConfig.findOne({ active: true }).session(session);
-    if (!config) {
-      // Fallback to default rule
-      config = {
-        requiredReferrals: 10,
-        grossCashback: 200,
-        processingFee: 0,
-      };
-    }
-
-    emailData = {
-      type: "REFERRAL_COUNTED",
-      coordinatorEmail: coordinator?.email,
-      coordinatorCode: coordinator?.coordinatorCode,
-      eligibleCount,
-      threshold: config.requiredReferrals,
-      grossAmount: config.grossCashback,
-      processingFee: config.processingFee,
-    };
-
-    // 2. Check Cashback Eligibility (Dynamic threshold)
-    if (eligibleCount >= config.requiredReferrals) {
-      // Check if reward already exists
-      const existingCashback = await Cashback.findOne({
+      const eligibleCount = await Referral.countDocuments({
         coordinatorId,
-        threshold: config.requiredReferrals
+        status: "eligible",
       }).session(session);
 
-      if (!existingCashback) {
-        const netPayable = config.grossCashback - config.processingFee;
-        // Create Cashback reward
-        const cashback = new Cashback({
+      // Fetch dynamic reward configuration
+      let config = await RewardConfig.findOne({ active: true }).session(session);
+      if (!config) {
+        // Fallback to default rule
+        config = {
+          requiredReferrals: 10,
+          grossCashback: 200,
+          processingFee: 0,
+        };
+      }
+
+      const nextEmailData = {
+        type: "REFERRAL_COUNTED",
+        coordinatorEmail: coordinator?.email,
+        coordinatorCode: coordinator?.coordinatorCode,
+        eligibleCount,
+        threshold: config.requiredReferrals,
+        grossAmount: config.grossCashback,
+        processingFee: config.processingFee,
+      };
+
+      // 2. Check Cashback Eligibility (Dynamic threshold)
+      if (eligibleCount >= config.requiredReferrals) {
+        // Check if reward already exists
+        const existingCashback = await Cashback.findOne({
           coordinatorId,
-          referralCount: eligibleCount,
           threshold: config.requiredReferrals,
-          grossAmount: config.grossCashback,
-          processingFee: config.processingFee,
-          netAmount: netPayable,
-          status: "eligible",
-        });
-        
-        try {
-          await cashback.save({ session });
-          emailData.type = "CASHBACK_EARNED";
-          emailData.amount = config.grossCashback;
-          emailData.netAmount = netPayable;
-        } catch (err) {
-          // Handle duplicate key error gracefully if hit by race condition
-          if (err.code === 11000) {
-            console.warn("Cashback duplicate key hit, skipping creation.", err);
-          } else {
-            throw err;
+        }).session(session);
+
+        if (!existingCashback) {
+          const netPayable = config.grossCashback - config.processingFee;
+          // Create Cashback reward
+          const cashback = new Cashback({
+            coordinatorId,
+            referralCount: eligibleCount,
+            threshold: config.requiredReferrals,
+            grossAmount: config.grossCashback,
+            processingFee: config.processingFee,
+            netAmount: netPayable,
+            status: "eligible",
+          });
+
+          try {
+            await cashback.save({ session });
+            nextEmailData.type = "CASHBACK_EARNED";
+            nextEmailData.amount = config.grossCashback;
+            nextEmailData.netAmount = netPayable;
+          } catch (err) {
+            // Handle duplicate key error gracefully if hit by race condition
+            if (err.code === 11000) {
+              console.warn("Cashback duplicate key hit, skipping creation.", err);
+            } else {
+              throw err;
+            }
           }
         }
       }
-    }
 
-    await session.commitTransaction();
+      return nextEmailData;
+    });
   } catch (err) {
-    await session.abortTransaction();
     console.error("❌ processReferralEligibilityHook aborted transaction:", err);
     throw err;
-  } finally {
-    session.endSession();
   }
 
   // 3. Post-Transaction Email Notifications

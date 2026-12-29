@@ -1,7 +1,7 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
-import mongoose from "mongoose";
+import { runInTransaction } from "@/db/transaction";
 import User from "@/models/User";
 import OTP from "@/models/OTP";
 import MemberCard from "@/models/MemberCard";
@@ -528,35 +528,29 @@ export const registerPhase3Service = async ({
   });
 
 
-  const session = await mongoose.startSession();
-  session.startTransaction();
-
   try {
-    await newUser.save({ session });
+    await runInTransaction(async (session) => {
+      await newUser.save({ session });
 
-    if (referredByUserId) {
-      const referral = new Referral({
-        coordinatorId: referredByUserId,
-        referredUserId: newUser._id,
-        coordinatorCodeUsed: validCoordinatorCodeUsed,
-        status: "pending",
-        paymentStatus: "pending"
-      });
-      await referral.save({ session });
-    }
+      if (referredByUserId) {
+        const referral = new Referral({
+          coordinatorId: referredByUserId,
+          referredUserId: newUser._id,
+          coordinatorCodeUsed: validCoordinatorCodeUsed,
+          status: "pending",
+          paymentStatus: "pending",
+        });
+        await referral.save({ session });
+      }
 
-    await session.commitTransaction();
-
-    // If there was an attemptId, delete it so it is no longer considered temporary
-    if (attemptId) {
-      await RegistrationAttempt.deleteOne({ attemptId }, { session });
-    }
+      // If there was an attemptId, delete it so it is no longer considered temporary
+      if (attemptId) {
+        await RegistrationAttempt.deleteOne({ attemptId }, { session });
+      }
+    });
   } catch (err) {
-    await session.abortTransaction();
     console.error("❌ Registration transaction aborted due to error:", err);
     throw err; // Propagate the error so the user isn't falsely told it succeeded
-  } finally {
-    session.endSession();
   }
 
   if (!googleData) {

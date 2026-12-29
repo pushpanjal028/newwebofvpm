@@ -1,7 +1,5 @@
-import dns from "node:dns/promises";
 import bcrypt from "bcryptjs";
-import mongoose from "mongoose";
-import { envConfig } from "@/config/env";
+import { connectDB, disconnectDB } from "@/db";
 import { User } from "@/db/models/user";
 import {
   ACCOUNT_STATUS,
@@ -10,12 +8,6 @@ import {
   AUTH_PROVIDER,
   PAYMENT_STATUS,
 } from "@/enums/common.enum";
-
-try {
-  dns.setServers(["8.8.8.8", "1.1.1.1"]);
-} catch {
-  // Ignore DNS config failures
-}
 
 const DEFAULT_SEED_PASSWORD = ["Aman", "Dev@", "123"].join("");
 
@@ -83,12 +75,10 @@ export const seedUsers = async (): Promise<void> => {
 
 const run = async (): Promise<void> => {
   try {
-    await mongoose.connect(envConfig.DB_URI);
-    console.log("✅ MongoDB Connected");
+    await connectDB();
     await seedUsers();
   } finally {
-    await mongoose.disconnect();
-    console.log("🔌 MongoDB Disconnected");
+    await disconnectDB();
   }
 };
 
