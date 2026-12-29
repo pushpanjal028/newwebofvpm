@@ -2,7 +2,7 @@ import axios, { type InternalAxiosRequestConfig } from "axios";
 
 import { routes } from "@/config/routes";
 import { env } from "@/env.mjs";
-import { AUTH_EVENTS, AUTH_STORAGE_KEYS } from "@/lib/constants/auth";
+import { AUTH_EVENTS } from "@/lib/constants/auth";
 import { ERROR_CODES } from "@/lib/constants/error-codes";
 import { clearCookies } from "@/lib/utils/cookies";
 import { isClient } from "@/lib/utils/is-client";
@@ -62,8 +62,6 @@ const processQueue = (error: unknown) => {
 const redirectToSignIn = () => {
   clearCookies();
   if (isClient()) {
-    localStorage.removeItem(AUTH_STORAGE_KEYS.TOKEN);
-    localStorage.removeItem(AUTH_STORAGE_KEYS.USER);
     window.dispatchEvent(new Event(AUTH_EVENTS.STORAGE));
     if (window.location.pathname !== routes.auth.login) {
       window.location.replace(routes.auth.login);

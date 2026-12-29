@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 
 import { routes } from "@/config/routes";
 import { apiClient } from "@/lib/api";
-import { AUTH_EVENTS, AUTH_STORAGE_KEYS } from "@/lib/constants/auth";
+import { AUTH_EVENTS } from "@/lib/constants/auth";
 import { clearCookies } from "@/lib/utils/cookies";
 import { isClient } from "@/lib/utils/is-client";
 import { useMenuStore } from "@/stores/menu-store";
@@ -32,8 +32,6 @@ export const useSignOut = (redirectTo: string = routes.auth.login) => {
     } finally {
       clearCookies();
       if (isClient()) {
-        localStorage.removeItem(AUTH_STORAGE_KEYS.TOKEN);
-        localStorage.removeItem(AUTH_STORAGE_KEYS.USER);
         window.dispatchEvent(new Event(AUTH_EVENTS.STORAGE));
       }
       resetMenu();

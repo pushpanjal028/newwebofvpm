@@ -81,7 +81,6 @@ export default function Navbar() {
   // Force Light Mode
   useEffect(() => {
     document.documentElement.classList.remove("dark");
-    localStorage.setItem("theme", "light");
   }, []);
 
   useEffect(() => {
