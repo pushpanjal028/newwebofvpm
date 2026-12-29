@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "server",
+    "rootDir": "src"
+  },
+  "exclude": ["node_modules", "server", "src/**/__tests__/**", "src/tests/**"]
+}

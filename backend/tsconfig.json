@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+    "allowJs": true,
+    "checkJs": false,
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "noEmit": true
+  },
+  "tsc-alias": {
+    "resolveFullExtension": ".js"
+  },
+  "include": ["src/**/*.ts", "src/**/*.js", "@types/**/*.d.ts"],
+  "exclude": ["node_modules", "server"]
+}

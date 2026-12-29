@@ -1,3 +1,5 @@
 uploads/
+server/
+*.tsbuildinfo
 .env
 .env.test
