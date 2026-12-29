@@ -1,8 +1,13 @@
+"use client";
+
 import { useState, useEffect } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { CheckCircle, Clock, Mail, Home, Users, Loader2, CreditCard, ShieldCheck } from "lucide-react";
 import { motion } from "framer-motion";
-import { getMemberStatus, getUploadUrl } from "../../api";
+import { getMemberStatus, getUploadUrl } from "@/api";
+import { routes } from "@/config/routes";
+import { getErrorMessage } from "@/lib/utils/cn";
 
 interface UserProfile {
   name: string;
@@ -17,8 +22,8 @@ interface UserProfile {
 }
 
 export default function Success() {
-  const [searchParams] = useSearchParams();
-  const emailOrPhone = searchParams.get("emailOrPhone") || "";
+  const searchParams = useSearchParams();
+  const emailOrPhone = searchParams?.get("emailOrPhone") || "";
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(false);
@@ -33,7 +38,7 @@ export default function Success() {
       setProfile(data);
     } catch (err: unknown) {
       console.error("❌ Status lookup error:", err);
-      setError(err.message || "Failed to resolve your registration profile details.");
+      setError(getErrorMessage(err, "Failed to resolve your registration profile details."));
     } finally {
       setLoading(false);
     }
@@ -161,7 +166,7 @@ export default function Success() {
               <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
                 {profile.approvalStatus === "approved" && profile.membershipId ? (
                   <Link
-                    to={`/id-card/${profile.membershipId}`}
+                    href={routes.account.idCard(profile.membershipId)}
                     className="inline-flex items-center justify-center bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 px-6 py-3 rounded-xl font-bold transition-all hover:scale-[1.01] shadow-md text-xs"
                   >
                     <CreditCard className="h-4 w-4 mr-2" />
@@ -177,7 +182,7 @@ export default function Success() {
                   </button>
                 )}
                 <Link
-                  to="/"
+                  href={routes.home}
                   className="inline-flex items-center justify-center border border-slate-200 hover:bg-slate-50 text-slate-700 px-6 py-3 rounded-xl font-bold transition-all text-xs"
                 >
                   <Home className="h-4 w-4 mr-2" />
@@ -212,14 +217,14 @@ export default function Success() {
 
               <div className="flex flex-col sm:flex-row gap-3 justify-center">
                 <Link
-                  to="/"
+                  href={routes.home}
                   className="inline-flex items-center justify-center bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 px-6 py-3 rounded-xl font-bold transition-all text-xs"
                 >
                   <Home className="h-4 w-4 mr-2" />
                   Go to Homepage
                 </Link>
                 <Link
-                  to="/members"
+                  href={routes.members}
                   className="inline-flex items-center justify-center border border-slate-200 hover:bg-slate-50 text-slate-700 px-6 py-3 rounded-xl font-bold transition-all text-xs"
                 >
                   <Users className="h-4 w-4 mr-2" />

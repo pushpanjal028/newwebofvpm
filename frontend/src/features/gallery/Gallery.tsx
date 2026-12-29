@@ -1,15 +1,18 @@
+"use client";
+
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Image, X, ZoomIn, Loader2 } from "lucide-react";
-import Tilt from "../../components/ui/Tilt";
-import { getPublicGalleryPhotos, getUploadUrl } from "../../api";
+import Tilt from "@/components/ui/Tilt";
+import { getPublicGalleryPhotos, getUploadUrl } from "@/api";
+import { resolveAssetSrc } from "@/lib/utils/cn";
 
-import img1 from "../../assets/uppic.jpg";
-import img2 from "../../assets/uppic.jpg2.jpg";
-import img3 from "../../assets/gujpic.jpg";
-import img4 from "../../assets/himpic.jpg";
-import img5 from "../../assets/mppic.jpg";
-import img6 from "../../assets/bg .jpg";
+import img1 from "@/assets/uppic.jpg";
+import img2 from "@/assets/uppic.jpg2.jpg";
+import img3 from "@/assets/gujpic.jpg";
+import img4 from "@/assets/himpic.jpg";
+import img5 from "@/assets/mppic.jpg";
+import img6 from "@/assets/bg .jpg";
 
 interface GalleryItem {
   _id?: string;
@@ -19,12 +22,12 @@ interface GalleryItem {
 }
 
 const defaultImages: GalleryItem[] = [
-  { url: img1, title: 'A memorandum was given to the District Magistrate of Prayagraj by the Vishwapatrakar Mahasangh.', category: 'Assemblies' },
-  { url: img2, title: 'A memorandum was given to the District Magistrate of Prayagraj by the Vishwapatrakar Mahasangh.', category: 'Assemblies' },
-  { url: img3, title: 'Press Freedom Rally', category: 'Assemblies' },
-  { url: img4, title: 'Member Networking Event in Himachal pradesh', category: 'Events' },
-  { url: img5, title: 'Awards Ceremony in Madhyapradesh', category: 'Awards' },
-  { url: img6, title: 'Training Session in Himachal pradesh', category: 'Training' },
+  { url: resolveAssetSrc(img1), title: 'A memorandum was given to the District Magistrate of Prayagraj by the Vishwapatrakar Mahasangh.', category: 'Assemblies' },
+  { url: resolveAssetSrc(img2), title: 'A memorandum was given to the District Magistrate of Prayagraj by the Vishwapatrakar Mahasangh.', category: 'Assemblies' },
+  { url: resolveAssetSrc(img3), title: 'Press Freedom Rally', category: 'Assemblies' },
+  { url: resolveAssetSrc(img4), title: 'Member Networking Event in Himachal pradesh', category: 'Events' },
+  { url: resolveAssetSrc(img5), title: 'Awards Ceremony in Madhyapradesh', category: 'Awards' },
+  { url: resolveAssetSrc(img6), title: 'Training Session in Himachal pradesh', category: 'Training' },
 ];
 
 export default function Gallery() {
@@ -39,12 +42,19 @@ export default function Gallery() {
       try {
         const data = await getPublicGalleryPhotos();
         if (data && data.length > 0) {
-          const mapped = data.map((item: Record<string, unknown>) => ({
-            _id: item._id,
-            url: getUploadUrl(item.imageUrl),
-            title: item.title,
-            category: item.category || "Events",
-          }));
+          const mapped = data.map(
+            (item: {
+              _id?: string;
+              imageUrl?: string;
+              title?: string;
+              category?: string;
+            }) => ({
+              _id: item._id,
+              url: getUploadUrl(item.imageUrl || ""),
+              title: item.title || "",
+              category: item.category || "Events",
+            }),
+          );
           setDbPhotos([...mapped, ...defaultImages]);
         } else {
           setDbPhotos(defaultImages);

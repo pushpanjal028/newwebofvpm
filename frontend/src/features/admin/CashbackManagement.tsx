@@ -1,12 +1,51 @@
+"use client";
+
 import React, { useState, useEffect } from 'react';
 import { getCashbacks, updateCashbackStatus } from '../../api';
 import { getUploadUrl } from '../../api/client';
 import toast from 'react-hot-toast';
 
+interface CashbackCoordinator {
+  name?: string;
+  phone?: string;
+}
+
+interface CashbackPaymentDetails {
+  accountHolderName?: string;
+  bankName?: string;
+  accountNumber?: string;
+  IFSC?: string;
+  UPI?: string;
+  qrCodeReference?: string;
+}
+
+interface CashbackReferredMember {
+  name?: string;
+  membershipId?: string;
+  date: string;
+}
+
+interface AdminCashbackItem {
+  _id: string;
+  coordinatorId?: CashbackCoordinator | null;
+  grossAmount: number;
+  processingFee: number;
+  netAmount: number;
+  threshold: number;
+  status: string;
+  createdAt: string;
+  rejectionReason?: string;
+  paymentMethod?: string;
+  transactionId?: string;
+  adminNotes?: string;
+  paymentDetails?: CashbackPaymentDetails | null;
+  referredMembers?: CashbackReferredMember[];
+}
+
 export const CashbackManagement = () => {
-  const [cashbacks, setCashbacks] = useState<Record<string, unknown>[]>([]);
+  const [cashbacks, setCashbacks] = useState<AdminCashbackItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedCashback, setSelectedCashback] = useState<Record<string, unknown> | null>(null);
+  const [selectedCashback, setSelectedCashback] = useState<AdminCashbackItem | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
 
@@ -32,7 +71,7 @@ export const CashbackManagement = () => {
     }
   };
 
-  const handleOpenModal = (cashback: Record<string, unknown>) => {
+  const handleOpenModal = (cashback: AdminCashbackItem) => {
     setSelectedCashback(cashback);
     setStatus(cashback.status);
     setRejectionReason(cashback.rejectionReason || '');
@@ -97,7 +136,7 @@ export const CashbackManagement = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {cashbacks.map((cashback: Record<string, unknown>) => (
+              {cashbacks.map((cashback) => (
                 <tr key={cashback._id} className="hover:bg-slate-50 transition-colors">
                   <td className="p-4">
                     <div className="font-medium text-slate-800">{cashback.coordinatorId?.name || 'Unknown'}</div>
@@ -218,7 +257,7 @@ export const CashbackManagement = () => {
                     Referred Members ({selectedCashback.referredMembers.length})
                   </h4>
                   <ul className="space-y-2">
-                    {selectedCashback.referredMembers.map((member: Record<string, unknown>, idx: number) => (
+                    {selectedCashback.referredMembers.map((member, idx) => (
                       <li key={idx} className="bg-white p-2 rounded border border-blue-100 flex justify-between">
                         <div>
                           <p className="font-medium text-slate-800">{String(member.name || 'Unknown')}</p>

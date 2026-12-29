@@ -1,12 +1,24 @@
+"use client";
+
 import React, { useState, useEffect } from 'react';
 import { getPaymentDetails, updatePaymentDetails, getPresignedUploadUrl, uploadFileToS3 } from '../../api';
 import toast from 'react-hot-toast';
 import { getUploadUrl } from '../../api/client';
 
+interface PaymentDetailsRecord {
+  accountHolderName?: string;
+  bankName?: string;
+  accountNumber?: string;
+  IFSC?: string;
+  UPI?: string;
+  qrCodeReference?: string;
+  verificationStatus?: string;
+}
+
 export const PaymentDetailsForm = () => {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [details, setDetails] = useState<Record<string, unknown> | null>(null);
+  const [details, setDetails] = useState<PaymentDetailsRecord | null>(null);
 
   const [formData, setFormData] = useState({
     accountHolderName: '',

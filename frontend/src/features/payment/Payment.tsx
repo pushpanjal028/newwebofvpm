@@ -1,14 +1,18 @@
+"use client";
+
 import React, { useState, useEffect } from "react";
-import { useSearchParams, useNavigate } from "react-router-dom";
+import { useRouter, useSearchParams } from "next/navigation";
 import { CreditCard, Shield, CheckCircle, Info, Upload, AlertCircle, Building, QrCode } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { submitPayment, getPresignedUploadUrl, uploadFileToS3, initPayment } from "../../api";
-import qrCodeImage from "../../assets/qr code.jpeg";
+import { submitPayment, getPresignedUploadUrl, uploadFileToS3, initPayment } from "@/api";
+import qrCodeImage from "@/assets/qr code.jpeg";
+import { routes } from "@/config/routes";
+import { resolveAssetSrc, getErrorMessage } from "@/lib/utils/cn";
 
 export default function Payment() {
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const emailParam = searchParams.get("email") || "";
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const emailParam = searchParams?.get("email") || "";
 
   const [emailOrPhone, setEmailOrPhone] = useState(emailParam);
   const [transactionId, setTransactionId] = useState("");
@@ -143,11 +147,11 @@ export default function Payment() {
       setScreenshotName("");
 
       setTimeout(() => {
-        navigate(`/success?emailOrPhone=${encodeURIComponent(emailOrPhone)}`);
+        router.push(`${routes.checkout.success}?emailOrPhone=${encodeURIComponent(emailOrPhone)}`);
       }, 2500);
     } catch (err: unknown) {
       console.error("❌ Payment submission error:", err);
-      setError(err.message || "Failed to submit payment. Please verify your registered email or phone.");
+      setError(getErrorMessage(err, "Failed to submit payment. Please verify your registered email or phone."));
     } finally {
       setLoading(false);
     }
@@ -200,7 +204,7 @@ export default function Payment() {
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center bg-amber-50/40 border border-amber-200/50 p-4 rounded-2xl">
               <div className="sm:col-span-4 flex justify-center">
                 <div className="p-1 bg-white border rounded-xl shadow-md overflow-hidden">
-                  <img src={qrCodeImage} alt="UPI QR Code" className="w-[110px] h-[110px] object-contain rounded-lg" />
+                  <img src={resolveAssetSrc(qrCodeImage)} alt="UPI QR Code" className="w-[110px] h-[110px] object-contain rounded-lg" />
                 </div>
               </div>
               <div className="sm:col-span-8 space-y-1.5 text-center sm:text-left">

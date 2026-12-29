@@ -1,13 +1,18 @@
+"use client";
+
 import React, { useState, useEffect } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useRouter, useSearchParams } from "next/navigation";
 import { UserPlus, User, Mail, Phone, Map, Key, Image, FileText, Briefcase, ArrowRight, ShieldCheck, AlertCircle, Loader2, CheckCircle2, Eye, EyeOff } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { registerUserPhase3, initRegistration, getPresignedUploadUrl, uploadFileToS3, googleLogin } from "../../api";
+import { registerUserPhase3, initRegistration, getPresignedUploadUrl, uploadFileToS3, googleLogin } from "@/api";
+import { routes } from "@/config/routes";
+import { AUTH_STORAGE_KEYS } from "@/lib/constants/auth";
+import { getErrorMessage } from "@/lib/utils/cn";
 import { GoogleLogin, CredentialResponse } from '@react-oauth/google';
 
 export default function Registration() {
-  const navigate = useNavigate();
-  const location = useLocation();
+  const router = useRouter();
+  const searchParams = useSearchParams();
 
   const [isGoogleRegistration, setIsGoogleRegistration] = useState(false);
   const [registrationToken, setRegistrationToken] = useState<string | null>(null);
@@ -36,20 +41,39 @@ export default function Registration() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
 
-  // Load draft on mount
+  // Load draft or Google OAuth handoff on mount
   useEffect(() => {
-    // Check for Google Auth redirect
-    if (location.state?.googleData && location.state?.registrationToken) {
-      setIsGoogleRegistration(true);
-      setRegistrationToken(location.state.registrationToken);
+    const refCode = searchParams?.get("ref");
+    if (refCode) {
       setFormData((prev) => ({
         ...prev,
-        fullName: location.state.googleData.name || "",
-        email: location.state.googleData.email || "",
+        coordinatorCode: prev.coordinatorCode || refCode,
       }));
-      // Clean up location state so refresh doesn't trigger it infinitely if token expires
-      window.history.replaceState({}, document.title);
-      return; // Skip loading draft to ensure Google data takes precedence
+    }
+
+    const googleSessionRaw = sessionStorage.getItem(
+      AUTH_STORAGE_KEYS.GOOGLE_REGISTRATION,
+    );
+    if (googleSessionRaw) {
+      try {
+        const googleSession = JSON.parse(googleSessionRaw) as {
+          googleData?: { name?: string; email?: string };
+          registrationToken?: string;
+        };
+        if (googleSession.googleData && googleSession.registrationToken) {
+          setIsGoogleRegistration(true);
+          setRegistrationToken(googleSession.registrationToken);
+          setFormData((prev) => ({
+            ...prev,
+            fullName: googleSession.googleData?.name || "",
+            email: googleSession.googleData?.email || "",
+          }));
+          sessionStorage.removeItem(AUTH_STORAGE_KEYS.GOOGLE_REGISTRATION);
+          return;
+        }
+      } catch (err) {
+        console.error("Error parsing Google registration handoff", err);
+      }
     }
 
     try {
@@ -84,7 +108,7 @@ export default function Registration() {
     } catch (err) {
       console.error("Error parsing registration draft", err);
     }
-  }, []);
+  }, [searchParams]);
 
   // Save draft on change
   useEffect(() => {
@@ -131,7 +155,7 @@ export default function Registration() {
           setAttemptId(res.attemptId);
         }
 
-        const presigned = await getPresignedUploadUrl(file.name, file.type, currentAttemptId);
+        const presigned = await getPresignedUploadUrl(file.name, file.type, currentAttemptId ?? undefined);
         await uploadFileToS3(presigned.uploadUrl, file);
         
         setPhotoKey(presigned.key);
@@ -158,7 +182,7 @@ export default function Registration() {
           setAttemptId(res.attemptId);
         }
 
-        const presigned = await getPresignedUploadUrl(file.name, file.type, currentAttemptId);
+        const presigned = await getPresignedUploadUrl(file.name, file.type, currentAttemptId ?? undefined);
         await uploadFileToS3(presigned.uploadUrl, file);
         
         setDocumentProofKey(presigned.key);
@@ -185,7 +209,7 @@ export default function Registration() {
           setAttemptId(res.attemptId);
         }
 
-        const presigned = await getPresignedUploadUrl(file.name, file.type, currentAttemptId);
+        const presigned = await getPresignedUploadUrl(file.name, file.type, currentAttemptId ?? undefined);
         await uploadFileToS3(presigned.uploadUrl, file);
         
         setDocumentProofBackKey(presigned.key);
@@ -259,12 +283,12 @@ export default function Registration() {
       
       // Auto-redirect to payment page with email prepopulated after 4 seconds
       setTimeout(() => {
-        navigate(`/payment?email=${encodeURIComponent(formData.email)}`);
+        router.push(`${routes.checkout.payment}?email=${encodeURIComponent(formData.email)}`);
       }, 4000);
 
     } catch (err: unknown) {
       console.error("❌ Registration error:", err);
-      setError(err.message || "Registration failed. Please check your details and try again.");
+      setError(getErrorMessage(err, "Registration failed. Please check your details and try again."));
     } finally {
       setLoading(false);
     }
@@ -292,13 +316,13 @@ export default function Registration() {
 
       // Direct to dashboard (since account is created)
       if (data.user?.isAdmin) {
-        navigate("/admin/dashboard");
+        router.push(routes.admin.dashboard);
       } else {
-        navigate("/dashboard");
+        router.push(routes.account.dashboard);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("❌ Google authentication error:", err);
-      setError(err.message || "Google authentication failed. Please try again.");
+      setError((err as Error).message || "Google authentication failed. Please try again.");
     } finally {
       setLoading(false);
     }

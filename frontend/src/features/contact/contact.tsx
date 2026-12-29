@@ -1,4 +1,7 @@
+"use client";
+
 import React, { useState } from "react";
+import { getErrorMessage } from "@/lib/utils/cn";
 import { Mail, Phone, MapPin, Send, AlertCircle, CheckCircle2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { submitContact } from "../../api";
@@ -42,7 +45,7 @@ export default function Contact() {
       });
     } catch (err: unknown) {
       console.error("❌ Contact submit error:", err);
-      setError(err.message || "Failed to submit message. Please try again later.");
+      setError(getErrorMessage(err, "Failed to submit message. Please try again later."));
     } finally {
       setLoading(false);
     }

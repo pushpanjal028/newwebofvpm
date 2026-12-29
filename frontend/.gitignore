@@ -28,3 +28,8 @@ node_modules/
 dist/
 build/
 .dist
+.next/
+out/
+next-env.d.ts
+tsconfig.tsbuildinfo
+.next/

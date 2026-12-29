@@ -1,5 +1,7 @@
+"use client";
+
 import React, { useState, useEffect } from "react";
-import { fetchSecureDocumentUrl } from "../../api";
+import { fetchSecureDocumentUrl } from "@/api";
 
 interface ProtectedImageProps {
   fileKey: string;

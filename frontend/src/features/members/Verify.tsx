@@ -1,9 +1,14 @@
+"use client";
+
 import { useState, useEffect } from "react";
-import { useParams, Link } from "react-router-dom";
+import Link from "next/link";
+import { useParams } from "next/navigation";
 import { ShieldCheck, AlertTriangle, Loader2, Award, Calendar, MapPin, Building, Briefcase } from "lucide-react";
 import { motion } from "framer-motion";
-import { getPublicVerification, getUploadUrl } from "../../api";
-import Logo from "../../assets/logo perfect.png";
+import { getPublicVerification, getUploadUrl } from "@/api";
+import Logo from "@/assets/logo perfect.png";
+import { routes } from "@/config/routes";
+import { resolveAssetSrc, getErrorMessage } from "@/lib/utils/cn";
 
 interface VerifyDetails {
   name: string;
@@ -34,7 +39,7 @@ export default function Verify() {
         setMember(data);
       } catch (err: unknown) {
         console.error("❌ Verification lookup error:", err);
-        setError(err.message || "Invalid Membership ID or unapproved correspondent account.");
+        setError(getErrorMessage(err, "Invalid Membership ID or unapproved correspondent account."));
       } finally {
         setLoading(false);
       }
@@ -87,7 +92,7 @@ export default function Verify() {
 
             <div className="border-t pt-4">
               <Link
-                to="/"
+                href={routes.home}
                 className="bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs px-6 py-2.5 rounded-xl transition-all shadow-sm"
               >
                 Go to Homepage
@@ -105,7 +110,7 @@ export default function Verify() {
 
             {/* Header logo banner */}
             <div className="flex justify-center items-center gap-2 border-b pb-4">
-              <img src={Logo} alt="VPM Logo" className="h-10 w-10 object-contain rounded-full border bg-white p-0.5" />
+              <img src={resolveAssetSrc(Logo)} alt="VPM Logo" className="h-10 w-10 object-contain rounded-full border bg-white p-0.5" />
               <div className="text-left">
                 <h3 className="text-xs font-black text-slate-950 uppercase tracking-wider leading-none">Vishwa Patrakar</h3>
                 <h4 className="text-[10px] font-black text-amber-600 uppercase tracking-widest leading-none mt-0.5">Mahasangh</h4>

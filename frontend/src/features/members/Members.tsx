@@ -1,9 +1,13 @@
+"use client";
+
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import Link from "next/link";
 import { Users, ShieldCheck, Loader2, Search, MapPin, Building, CreditCard } from "lucide-react";
 import { motion } from "framer-motion";
-import Tilt from "../../components/ui/Tilt";
-import { getPublicMembers, getUploadUrl } from "../../api";
+import Tilt from "@/components/ui/Tilt";
+import { getPublicMembers, getUploadUrl } from "@/api";
+import { routes } from "@/config/routes";
+import { getErrorMessage } from "@/lib/utils/cn";
 
 interface Member {
   _id: string;
@@ -36,7 +40,7 @@ export default function Members() {
       setMembers(data);
     } catch (err: unknown) {
       console.error("❌ Error fetching members:", err);
-      setError(err.message || "Failed to fetch directory from the server.");
+      setError(getErrorMessage(err, "Failed to fetch directory from the server."));
     } finally {
       setLoading(false);
     }
@@ -219,7 +223,7 @@ export default function Members() {
                       </div>
                       
                       <Link
-                        to={`/id-card/${member.membershipId}`}
+                        href={routes.account.idCard(member.membershipId)}
                         className="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-amber-500 text-white hover:text-slate-950 font-bold px-3 py-1.5 rounded-xl transition-all text-[10px]"
                       >
                         <CreditCard className="h-3.5 w-3.5" />

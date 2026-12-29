@@ -1,5 +1,7 @@
+"use client";
+
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useRouter } from "next/navigation";
 import {
   User, ShieldCheck, Clock, AlertCircle, FileText,
   MapPin, Key, Edit, LogOut, CheckCircle, Eye, EyeOff, Loader2, X, Download, Trash2, Upload, Briefcase
@@ -15,8 +17,10 @@ import {
   getPresignedUploadUrl,
   uploadFileToS3,
   fetchSecureDocumentUrl
-} from "../../api";
-import ProtectedImage from "../../components/common/ProtectedImage";
+} from "@/api";
+import ProtectedImage from "@/components/common/ProtectedImage";
+import { routes } from "@/config/routes";
+import { getErrorMessage } from "@/lib/utils/cn";
 import { ReferAndEarn } from "./ReferAndEarn";
 import { PaymentDetailsForm } from "./PaymentDetailsForm";
 
@@ -44,7 +48,7 @@ interface ProfileData {
 }
 
 export default function UserDashboard() {
-  const navigate = useNavigate();
+  const router = useRouter();
 
 
   const [profile, setProfile] = useState<ProfileData | null>(null);
@@ -156,7 +160,7 @@ export default function UserDashboard() {
   const handleLogout = () => {
     clearAuth();
     window.dispatchEvent(new Event("storage"));
-    navigate("/login");
+    router.push(routes.auth.login);
   };
 
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -225,7 +229,7 @@ export default function UserDashboard() {
       setNewDocBackFile(null);
       setPhotoPreview(null);
     } catch (err: unknown) {
-      setError(err.message || "Failed to update profile details.");
+      setError(getErrorMessage(err, "Failed to update profile details."));
     } finally {
       setActionLoading(false);
     }
@@ -261,7 +265,7 @@ export default function UserDashboard() {
       setPaymentTxnId("");
       setPaymentReceiptFile(null);
     } catch (err: unknown) {
-      setError(err.message || "Failed to upload payment receipt.");
+      setError(getErrorMessage(err, "Failed to upload payment receipt."));
     } finally {
       setActionLoading(false);
     }
@@ -285,7 +289,7 @@ export default function UserDashboard() {
       setSuccess("Password updated successfully.");
       setPassForm({ oldPassword: "", newPassword: "", confirmPassword: "" });
     } catch (err: unknown) {
-      setError(err.message || "Failed to update password.");
+      setError(getErrorMessage(err, "Failed to update password."));
     } finally {
       setActionLoading(false);
     }
@@ -298,9 +302,9 @@ export default function UserDashboard() {
       await deleteMemberProfile();
       clearAuth();
       window.dispatchEvent(new Event("storage"));
-      navigate("/login");
+      router.push(routes.auth.login);
     } catch (err: unknown) {
-      setError(err.message || "Failed to delete user profile account.");
+      setError(getErrorMessage(err, "Failed to delete user profile account."));
       setShowDeleteModal(false);
     } finally {
       setDeleteLoading(false);

@@ -1,12 +1,17 @@
+"use client";
+
 import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useRouter } from "next/navigation";
 import { Lock, Mail, Key, ShieldCheck, AlertCircle, ArrowRight, Eye, EyeOff, CheckCircle, Loader2, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { loginUser, sendForgotPasswordOtp, resetPasswordWithOtp, googleLogin } from "../../api";
+import { loginUser, sendForgotPasswordOtp, resetPasswordWithOtp, googleLogin } from "@/api";
+import { routes } from "@/config/routes";
+import { AUTH_STORAGE_KEYS } from "@/lib/constants/auth";
+import { getErrorMessage } from "@/lib/utils/cn";
 import { GoogleLogin, CredentialResponse } from '@react-oauth/google';
 
 export default function Login() {
-  const navigate = useNavigate();
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -33,15 +38,15 @@ export default function Login() {
       try {
         const parsed = JSON.parse(user);
         if (parsed.isAdmin) {
-          navigate("/admin/dashboard");
+          router.push(routes.admin.dashboard);
         } else {
-          navigate("/dashboard");
+          router.push(routes.account.dashboard);
         }
       } catch {
         localStorage.clear();
       }
     }
-  }, [navigate]);
+  }, [router]);
 
   const handleGoogleSuccess = async (credentialResponse: CredentialResponse) => {
     if (!credentialResponse.credential) return;
@@ -51,20 +56,27 @@ export default function Login() {
     try {
       const data = await googleLogin(credentialResponse.credential);
       if (data.isNewUser) {
-        navigate("/register", { state: { googleData: data.googleData, registrationToken: data.registrationToken } });
+        sessionStorage.setItem(
+          AUTH_STORAGE_KEYS.GOOGLE_REGISTRATION,
+          JSON.stringify({
+            googleData: data.googleData,
+            registrationToken: data.registrationToken,
+          }),
+        );
+        router.push(routes.auth.registration);
         return;
       }
 
       window.dispatchEvent(new Event("storage"));
 
       if (data.user?.isAdmin) {
-        navigate("/admin/dashboard");
+        router.push(routes.admin.dashboard);
       } else {
-        navigate("/dashboard");
+        router.push(routes.account.dashboard);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("❌ Google authentication error:", err);
-      setError(err.message || "Google authentication failed.");
+      setError((err as Error).message || "Google authentication failed.");
     } finally {
       setLoading(false);
     }
@@ -87,13 +99,13 @@ export default function Login() {
       window.dispatchEvent(new Event("storage"));
 
       if (data.user?.isAdmin) {
-        navigate("/admin/dashboard");
+        router.push(routes.admin.dashboard);
       } else {
-        navigate("/dashboard");
+        router.push(routes.account.dashboard);
       }
     } catch (err: unknown) {
       console.error("❌ Authentication error:", err);
-      setError(err.message || "Invalid email or password.");
+      setError(getErrorMessage(err, "Invalid email or password."));
     } finally {
       setLoading(false);
     }
@@ -115,7 +127,7 @@ export default function Login() {
       setForgotSuccess(res.message || "Password reset verification code sent to your email.");
       setForgotStep(2);
     } catch (err: unknown) {
-      setForgotError(err.message || "Failed to send verification OTP.");
+      setForgotError(getErrorMessage(err, "Failed to send verification OTP."));
     } finally {
       setForgotLoading(false);
     }
@@ -154,7 +166,7 @@ export default function Login() {
       setForgotSuccess("");
       alert(res.message || "Password reset successfully. Please log in with your new password.");
     } catch (err: unknown) {
-      setForgotError(err.message || "Failed to reset password.");
+      setForgotError(getErrorMessage(err, "Failed to reset password."));
     } finally {
       setForgotLoading(false);
     }

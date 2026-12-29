@@ -1,6 +1,9 @@
-import { Link } from 'react-router-dom';
-import { XCircle, Home, ArrowLeft } from 'lucide-react';
-import { motion } from 'framer-motion';
+"use client";
+
+import Link from "next/link";
+import { XCircle, Home, ArrowLeft } from "lucide-react";
+import { motion } from "framer-motion";
+import { routes } from "@/config/routes";
 
 export default function Cancel() {
   return (
@@ -42,14 +45,14 @@ export default function Cancel() {
 
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link
-              to="/registration"
+              href={routes.auth.registration}
               className="inline-flex items-center justify-center bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 px-6 py-3 rounded-xl font-bold transition-all hover:scale-[1.02] shadow-[0_0_15px_rgba(245,158,11,0.15)]"
             >
               <ArrowLeft className="h-4 w-4 mr-2" />
               Try Again
             </Link>
             <Link
-              to="/"
+              href={routes.home}
               className="inline-flex items-center justify-center bg-slate-900 hover:bg-slate-800 text-white border border-white/10 px-6 py-3 rounded-xl font-bold transition-all hover:scale-[1.02]"
             >
               <Home className="h-4 w-4 mr-2" />

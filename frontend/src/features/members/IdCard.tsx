@@ -1,7 +1,12 @@
+"use client";
+
 import { useState, useEffect } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
 import { AlertCircle, Loader2, ArrowLeft, Calendar, Download } from "lucide-react";
-import { getPublicVerification, getUploadUrl } from "../../api";
+import { getPublicVerification, getUploadUrl } from "@/api";
+import { routes } from "@/config/routes";
+import { getErrorMessage } from "@/lib/utils/cn";
 
 interface MemberDetails {
   name: string;
@@ -20,8 +25,9 @@ interface MemberDetails {
 }
 
 export default function IdCard() {
-  const navigate = useNavigate();
-  const { membershipId } = useParams<{ membershipId: string }>();
+  const router = useRouter();
+  const params = useParams<{ membershipId: string }>();
+  const membershipId = params?.membershipId;
   const [member, setMember] = useState<MemberDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -33,15 +39,15 @@ export default function IdCard() {
       try {
         const user = JSON.parse(userStr);
         if (!user.isAdmin && user.membershipId !== membershipId) {
-          navigate("/dashboard");
+          router.push(routes.account.dashboard);
           return;
         }
       } catch {
-        navigate("/login");
+        router.push(routes.auth.login);
         return;
       }
     } else {
-      navigate("/login");
+      router.push(routes.auth.login);
       return;
     }
 
@@ -54,13 +60,13 @@ export default function IdCard() {
         setMember(data);
       } catch (err: unknown) {
         console.error("❌ Card fetch error:", err);
-        setError(err.message || "Failed to load identity card details. Card may be invalid or pending approval.");
+        setError(getErrorMessage(err, "Failed to load identity card details. Card may be invalid or pending approval."));
       } finally {
         setLoading(false);
       }
     };
     fetchMemberCard();
-  }, [membershipId, navigate]);
+  }, [membershipId, router]);
 
   return (
     <div className="py-24 bg-slate-100 dark:bg-[#030712] min-h-screen text-slate-800 flex items-center justify-center print:bg-white print:py-0 print:min-h-0 relative overflow-hidden">
@@ -72,7 +78,7 @@ export default function IdCard() {
         {/* Navigation Action Back & Actions (hidden on print) */}
         <div className="flex justify-between items-center mb-6 print:hidden">
           <Link
-            to="/members"
+            href={routes.members}
             className="flex items-center gap-1 text-slate-500 hover:text-slate-900 transition-colors font-bold text-xs"
           >
             <ArrowLeft className="h-4 w-4" /> Back to Registry
@@ -103,7 +109,7 @@ export default function IdCard() {
             <h3 className="text-base font-extrabold text-slate-850">Identity Credentials Rejected</h3>
             <p className="text-xs text-slate-550 leading-relaxed">{error}</p>
             <Link
-              to="/members"
+              href={routes.members}
               className="inline-flex bg-slate-900 text-white font-bold text-xs px-6 py-2.5 rounded-xl hover:bg-slate-800"
             >
               Return to Registry

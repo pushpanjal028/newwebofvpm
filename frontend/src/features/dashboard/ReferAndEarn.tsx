@@ -1,9 +1,41 @@
+"use client";
+
 import React, { useState, useEffect } from 'react';
 import { getCoordinatorDashboard } from '../../api';
 import toast from 'react-hot-toast';
 
+interface ReferralCashbackItem {
+  _id: string;
+  threshold: number;
+  createdAt: string;
+  status: string;
+  grossAmount: number;
+  processingFee: number;
+  netAmount: number;
+  paidAt?: string;
+  paymentMethod?: string;
+  transactionId?: string;
+  rejectionReason?: string;
+}
+
+interface ReferralHistoryItem {
+  memberName: string;
+  date: string;
+  status: string;
+}
+
+interface CoordinatorDashboardState {
+  coordinatorCode: string;
+  eligibleReferrals: number;
+  threshold: number;
+  cashbackAmount: number;
+  progress: number;
+  cashbacks?: ReferralCashbackItem[];
+  history?: ReferralHistoryItem[];
+}
+
 export const ReferAndEarn = () => {
-  const [dashboard, setDashboard] = useState<Record<string, unknown> | null>(null);
+  const [dashboard, setDashboard] = useState<CoordinatorDashboardState | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -119,7 +151,7 @@ export const ReferAndEarn = () => {
           <h3 className="text-xl font-bold text-slate-800 mb-4">My Rewards</h3>
           {dashboard.cashbacks && dashboard.cashbacks.length > 0 ? (
             <div className="space-y-4">
-              {dashboard.cashbacks.map((cashback: Record<string, unknown>) => (
+              {dashboard.cashbacks.map((cashback) => (
                 <div key={cashback._id} className="border border-slate-100 rounded-xl p-4 bg-slate-50 relative overflow-hidden group">
                   <div className="flex justify-between items-start mb-3">
                     <div>
@@ -155,7 +187,7 @@ export const ReferAndEarn = () => {
 
                   {cashback.status === 'paid' && (
                     <div className="text-xs text-slate-500 bg-green-50/50 p-2 rounded border border-green-100">
-                      <p><span className="font-medium text-slate-700">Paid On:</span> {new Date(cashback.paidAt).toLocaleDateString()}</p>
+                      <p><span className="font-medium text-slate-700">Paid On:</span> {cashback.paidAt ? new Date(cashback.paidAt).toLocaleDateString() : '-'}</p>
                       <p><span className="font-medium text-slate-700">Method:</span> {cashback.paymentMethod}</p>
                       <p className="truncate"><span className="font-medium text-slate-700">Ref ID:</span> {cashback.transactionId}</p>
                     </div>
@@ -191,7 +223,7 @@ export const ReferAndEarn = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {dashboard.history.map((ref: Record<string, unknown>, idx: number) => (
+                  {dashboard.history.map((ref, idx) => (
                     <tr key={idx} className="hover:bg-slate-50 transition-colors">
                       <td className="py-3 text-sm font-medium text-slate-800">{ref.memberName}</td>
                       <td className="py-3 text-sm text-slate-500">{new Date(ref.date).toLocaleDateString()}</td>

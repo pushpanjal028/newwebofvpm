@@ -1,5 +1,8 @@
-import { Link } from "react-router-dom";
+"use client";
+
+import Link from "next/link";
 import { ArrowRight, Calendar, Sparkles } from "lucide-react";
+import { routes } from "@/config/routes";
 
 const ACADEMY_BANNER_ALT =
   "VPMH Journalism Academy conducted by Vishwapatrakar Mahasangh — Admissions Open for Foundation Course in Journalism, 3 Months Online Live Classes in Hindi & English starting 1st February, Course Fee ₹2,999. Click to apply for admission.";
@@ -20,7 +23,7 @@ export default function AcademyPromoCard({
 }: AcademyPromoCardProps) {
   return (
     <Link
-      to="/academy"
+      href={routes.academy}
       onClick={onNavigate}
       aria-label="Explore VPMH Journalism Academy Foundation Course and apply for admission"
       className={`group block w-full overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 ${className}`}

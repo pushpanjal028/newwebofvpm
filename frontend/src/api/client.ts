@@ -1,26 +1,27 @@
-const getBaseUrl = () => {
-  if (import.meta.env.VITE_API_URL) {
-    return import.meta.env.VITE_API_URL;
-  }
-  if (typeof window !== "undefined" && window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1") {
-    return `${window.location.protocol}//${window.location.hostname}/api`;
-  }
-  return "http://localhost:5000/api";
+import { resolveApiBaseUrl } from "@/lib/api";
+import { AUTH_STORAGE_KEYS } from "@/lib/constants/auth";
+import { isClient } from "@/lib/utils/cn";
+
+export const BASE_URL = resolveApiBaseUrl();
+
+const TOKEN_KEY = AUTH_STORAGE_KEYS.TOKEN;
+const USER_KEY = AUTH_STORAGE_KEYS.USER;
+
+export const getAuthToken = () =>
+  isClient() ? localStorage.getItem(TOKEN_KEY) : null;
+export const setAuthToken = (token: string) => {
+  if (isClient()) localStorage.setItem(TOKEN_KEY, token);
 };
-
-export const BASE_URL = getBaseUrl();
-
-const TOKEN_KEY = "vpm_token";
-const USER_KEY = "vpm_user";
-
-export const getAuthToken = () => localStorage.getItem(TOKEN_KEY);
-export const setAuthToken = (token: string) => localStorage.setItem(TOKEN_KEY, token);
 export const getStoredUser = () => {
+  if (!isClient()) return null;
   const user = localStorage.getItem(USER_KEY);
   return user ? JSON.parse(user) : null;
 };
-export const setStoredUser = (user: Record<string, unknown>) => localStorage.setItem(USER_KEY, JSON.stringify(user));
+export const setStoredUser = (user: Record<string, unknown>) => {
+  if (isClient()) localStorage.setItem(USER_KEY, JSON.stringify(user));
+};
 export const clearAuth = () => {
+  if (!isClient()) return;
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
 };

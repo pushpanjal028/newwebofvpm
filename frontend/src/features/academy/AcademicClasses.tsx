@@ -1,6 +1,9 @@
+"use client";
+
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import Link from "next/link";
 import { motion } from "framer-motion";
+import { routes } from "@/config/routes";
 import {
   Award,
   BookOpen,
@@ -97,7 +100,7 @@ export default function AcademicClasses() {
                 Apply for Admission (&#8377;2,999)
               </a>
               <Link
-                to="/payment"
+                href={routes.checkout.payment}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-white font-bold px-7 py-3.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors text-sm"
               >
                 <CreditCard className="h-4 w-4 text-amber-600 dark:text-amber-400" />

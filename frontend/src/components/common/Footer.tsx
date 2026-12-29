@@ -1,5 +1,7 @@
-import { Mail, Phone, MapPin } from 'lucide-react';
+import Link from "next/link";
+import { Mail, Phone, MapPin } from "lucide-react";
 import { FaFacebook, FaInstagram, FaTwitter } from "react-icons/fa";
+import { routes } from "@/config/routes";
 
 export default function Footer() {
   return (
@@ -43,13 +45,13 @@ export default function Footer() {
               Quick Links
             </h4>
             <div className="grid grid-cols-2 gap-2 text-sm text-slate-500 dark:text-slate-400">
-              <a href="/" className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">Home</a>
-              <a href="/about" className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">About Us</a>
-              <a href="/academy" className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">Academic Classes</a>
-              <a href="/gallery" className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">Gallery</a>
-              <a href="/registration" className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">Register</a>
-              <a href="/members" className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">Members</a>
-              <a href="/news" className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">News</a>
+              <Link href={routes.home} className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">Home</Link>
+              <Link href={routes.about} className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">About Us</Link>
+              <Link href={routes.academy} className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">Academic Classes</Link>
+              <Link href={routes.gallery} className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">Gallery</Link>
+              <Link href={routes.auth.registration} className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">Register</Link>
+              <Link href={routes.members} className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">Members</Link>
+              <Link href={routes.news} className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">News</Link>
             </div>
           </div>
         </div>

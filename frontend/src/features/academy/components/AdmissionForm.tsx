@@ -1,7 +1,10 @@
+"use client";
+
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import Link from "next/link";
 import { AlertCircle, CheckCircle2, CreditCard, FileCheck2, Loader2, Send } from "lucide-react";
 import { submitContact } from "@/api";
+import { routes } from "@/config/routes";
 
 interface AdmissionFormState {
   fullName: string;
@@ -131,7 +134,7 @@ export default function AdmissionForm() {
           </p>
           <div className="flex flex-col sm:flex-row justify-center gap-3 pt-2">
             <Link
-              to={form.email ? `/payment?email=${encodeURIComponent(form.email)}` : "/payment"}
+              href={form.email ? `${routes.checkout.payment}?email=${encodeURIComponent(form.email)}` : routes.checkout.payment}
               className="inline-flex items-center justify-center gap-2 bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-bold px-6 py-3 rounded-xl shadow hover:scale-[1.02] transition-transform text-sm"
             >
               <CreditCard className="h-4 w-4" />

@@ -1,14 +1,29 @@
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Menu, X, Globe, LogOut, ChevronDown } from "lucide-react";
-import { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import Logo from "../../assets/logo perfect.png";
-import ProtectedImage from "./ProtectedImage";
+"use client";
+
+import { AnimatePresence, motion } from "framer-motion";
+import { ChevronDown, Globe, LogOut, Menu, X } from "lucide-react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+
+import { clearAuth } from "@/api/client";
+import Logo from "@/assets/logo perfect.png";
+import ProtectedImage from "@/components/common/ProtectedImage";
+import { routes } from "@/config/routes";
+import { AUTH_EVENTS, AUTH_STORAGE_KEYS } from "@/lib/constants/auth";
+import { cn, resolveAssetSrc } from "@/lib/utils/cn";
+
+interface NavbarUserProfile {
+  name: string;
+  email: string;
+  photo?: string;
+  isAdmin?: boolean;
+}
 
 declare global {
   interface Window {
-    googleTranslateElementInit: () => void;
-    google: {
+    googleTranslateElementInit?: () => void;
+    google?: {
       translate?: {
         TranslateElement: {
           InlineLayout: { SIMPLE: string };
@@ -19,44 +34,57 @@ declare global {
   }
 }
 
+const NAV_LINKS = [
+  { path: routes.home, label: "Home" },
+  { path: routes.about, label: "About" },
+  { path: routes.academy, label: "Academic Classes" },
+  { path: routes.gallery, label: "Gallery" },
+  { path: routes.auth.registration, label: "Registration" },
+  { path: routes.members, label: "Members" },
+  { path: routes.news, label: "News" },
+  { path: routes.contact, label: "Contact" },
+] as const;
+
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  
   const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [userProfile, setUserProfile] = useState<{name: string; email: string; photo?: string; isAdmin?: boolean} | null>(null);
+  const [userProfile, setUserProfile] = useState<NavbarUserProfile | null>(
+    null,
+  );
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
-  const location = useLocation();
-  const navigate = useNavigate();
+  const pathname = usePathname();
+  const router = useRouter();
 
-  const checkLoginStatus = () => {
-    const token = localStorage.getItem("vpm_token");
-    const user = localStorage.getItem("vpm_user");
-    if (token && user) {
-      try {
-        setIsLoggedIn(true);
-        setUserProfile(JSON.parse(user));
-      } catch {
-        setIsLoggedIn(false);
-        setUserProfile(null);
-      }
-    } else {
+  const checkLoginStatus = useCallback(() => {
+    const token = localStorage.getItem(AUTH_STORAGE_KEYS.TOKEN);
+    const user = localStorage.getItem(AUTH_STORAGE_KEYS.USER);
+
+    if (!token || !user) {
+      setIsLoggedIn(false);
+      setUserProfile(null);
+      return;
+    }
+
+    try {
+      setIsLoggedIn(true);
+      setUserProfile(JSON.parse(user) as NavbarUserProfile);
+    } catch {
       setIsLoggedIn(false);
       setUserProfile(null);
     }
-  };
+  }, []);
 
   useEffect(() => {
     checkLoginStatus();
-    
-    // Setup listener to respond to other login changes dynamically
-    const handleStorageChange = () => {
-      checkLoginStatus();
-    };
-    window.addEventListener("storage", handleStorageChange);
-    return () => window.removeEventListener("storage", handleStorageChange);
-  }, [location.pathname]);
+    setIsOpen(false);
+    setIsDropdownOpen(false);
+
+    window.addEventListener(AUTH_EVENTS.STORAGE, checkLoginStatus);
+    return () =>
+      window.removeEventListener(AUTH_EVENTS.STORAGE, checkLoginStatus);
+  }, [pathname, checkLoginStatus]);
 
   // Force Light Mode
   useEffect(() => {
@@ -66,21 +94,20 @@ export default function Navbar() {
 
   useEffect(() => {
     const handleScroll = () => {
-      if (window.scrollY > 20) {
-        setScrolled(true);
-      } else {
-        setScrolled(false);
-      }
+      setScrolled(window.scrollY > 20);
     };
-    window.addEventListener("scroll", handleScroll);
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
   useEffect(() => {
     window.googleTranslateElementInit = () => {
       const element = document.getElementById("google_translate_element");
-      if (element) element.innerHTML = "";
-      if (window.google && window.google.translate) {
+      if (element) {
+        element.innerHTML = "";
+      }
+      if (window.google?.translate) {
         new window.google.translate.TranslateElement(
           {
             pageLanguage: "en",
@@ -89,185 +116,194 @@ export default function Navbar() {
             layout:
               window.google.translate.TranslateElement.InlineLayout.SIMPLE,
           },
-          "google_translate_element"
+          "google_translate_element",
         );
       }
     };
 
-    if (window.google && window.google.translate) {
+    if (window.google?.translate) {
       window.googleTranslateElementInit();
-    } else {
-      if (!document.querySelector('script[src*="translate.google.com"]')) {
-        const script = document.createElement("script");
-        script.src =
-          "https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
-        document.body.appendChild(script);
-      }
+    } else if (
+      !document.querySelector('script[src*="translate.google.com"]')
+    ) {
+      const script = document.createElement("script");
+      script.src =
+        "https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit";
+      script.async = true;
+      document.body.appendChild(script);
     }
   }, []);
 
   const handleLogout = () => {
-    localStorage.removeItem("vpm_token");
-    localStorage.removeItem("vpm_user");
+    clearAuth();
+    window.dispatchEvent(new Event(AUTH_EVENTS.STORAGE));
     setIsLoggedIn(false);
     setUserProfile(null);
     setIsDropdownOpen(false);
-    navigate("/");
+    router.push(routes.home);
   };
 
-  const navLinks = [
-    { path: "/", label: "Home" },
-    { path: "/about", label: "About" },
-    { path: "/academy", label: "Academic Classes" },
-    { path: "/gallery", label: "Gallery" },
-    { path: "/registration", label: "Registration" },
-    { path: "/members", label: "Members" },
-    { path: "/news", label: "News" },
-    { path: "/contact", label: "Contact" },
-  ];
-
-  const isActive = (path: string) => location.pathname === path;
+  const isActive = (path: string) => pathname === path;
 
   return (
     <nav
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 bg-white/90 backdrop-blur-md border-b border-slate-200/80 ${
-        scrolled ? "shadow-md py-1" : "shadow-sm py-3"
-      }`}
+      className={cn(
+        "fixed top-0 left-0 right-0 z-50 border-b border-slate-200/80 bg-white/90 backdrop-blur-md transition-all duration-300",
+        scrolled ? "py-1 shadow-md" : "py-3 shadow-sm",
+      )}
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between h-16 items-center">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="flex h-16 items-center justify-between gap-2">
           {/* Logo */}
           <Link
-            to="/"
+            href={routes.home}
             id="navbar-logo-link"
-            className="flex items-center space-x-2 sm:space-x-3 group"
+            className="group flex items-center space-x-2 sm:space-x-3"
           >
             <div className="relative">
-              <div className="absolute inset-0 bg-blue-500/20 blur-md rounded-full group-hover:bg-blue-500/35 transition-colors"></div>
+              <div className="absolute inset-0 rounded-full bg-blue-500/20 blur-md transition-colors group-hover:bg-blue-500/35" />
               <img
-                src={Logo}
+                src={resolveAssetSrc(Logo)}
                 alt="VPM Logo"
-                className="relative h-10 md:h-12 w-auto object-contain rounded-full border border-slate-200/50 bg-white p-0.5"
+                className="relative h-10 w-auto rounded-full border border-slate-200/50 bg-white p-0.5 object-contain md:h-12"
               />
             </div>
             <div className="flex flex-col">
-              <span className="text-xs sm:text-sm md:text-lg font-bold tracking-wider leading-tight">
+              <span className="text-xs font-bold leading-tight tracking-wider sm:text-sm md:text-lg">
                 Vishwa Patrakar <span className="text-amber-600">Mahasangh</span>
               </span>
-              <span className="hidden md:block text-[9px] uppercase tracking-widest text-slate-500 font-semibold group-hover:text-amber-500/80 transition-colors leading-none mt-0.5">
+              <span className="mt-0.5 hidden text-[9px] font-semibold uppercase leading-none tracking-widest text-slate-500 transition-colors group-hover:text-amber-500/80 md:block">
                 (Global organization of journalists)
               </span>
             </div>
           </Link>
 
-          {/* Desktop Menu */}
-          <div className="hidden lg:flex items-center space-x-1">
-            {navLinks.map((link) => (
-              <Link
-                key={link.path}
-                to={link.path}
-                className={`px-2.5 py-1.5 text-xs font-bold tracking-wide whitespace-nowrap transition-all rounded-lg ${
-                  isActive(link.path)
-                    ? "text-amber-600 bg-slate-900/5 border border-slate-200/80 shadow-[0_0_15px_rgba(245,158,11,0.08)]"
-                    : "text-slate-655 hover:text-slate-950 hover:bg-slate-900/5"
-                }`}
-              >
-                {link.label}
-              </Link>
-            ))}
-
-            {/* Profile Dropdown or Login */}
-            {isLoggedIn && userProfile ? (
-              <div className="relative ml-2">
-                <button
-                  onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                  className="flex items-center gap-1.5 p-1 rounded-full border hover:border-amber-400 bg-slate-50 hover:bg-white transition-all focus:outline-none"
-                >
-                  <div className="h-7 w-7 rounded-full bg-amber-500 text-slate-950 font-black text-xs flex items-center justify-center overflow-hidden">
-                    {userProfile.photo ? (
-                      <ProtectedImage fileKey={userProfile.photo} alt="avatar" className="h-full w-full object-cover" />
-                    ) : (
-                      userProfile.name.charAt(0).toUpperCase()
-                    )}
-                  </div>
-                  <ChevronDown className="h-3 w-3 text-slate-500 mr-1" />
-                </button>
-
-                <AnimatePresence>
-                  {isDropdownOpen && (
-                    <>
-                      {/* Click outside overlay */}
-                      <div className="fixed inset-0 z-40" onClick={() => setIsDropdownOpen(false)} />
-                      
-                      <motion.div
-                        initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                        transition={{ duration: 0.15 }}
-                        className="absolute right-0 mt-2 w-48 rounded-2xl bg-white border border-slate-200 shadow-2xl z-50 overflow-hidden"
-                      >
-                        <div className="p-3 border-b bg-slate-50/50">
-                          <p className="text-xs font-bold text-slate-900 truncate">{userProfile.name}</p>
-                          <p className="text-[9px] text-slate-400 font-mono truncate">{userProfile.email}</p>
-                        </div>
-                        <div className="py-1">
-                          {userProfile.isAdmin ? (
-                            <Link
-                              to="/admin/dashboard"
-                              onClick={() => setIsDropdownOpen(false)}
-                              className="block px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-slate-950"
-                            >
-                              Admin Dashboard
-                            </Link>
-                          ) : (
-                            <Link
-                              to="/dashboard"
-                              onClick={() => setIsDropdownOpen(false)}
-                              className="block px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-slate-950"
-                            >
-                              My Dashboard
-                            </Link>
-                          )}
-                          <button
-                            onClick={handleLogout}
-                            className="w-full text-left flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-red-650 hover:bg-red-50 hover:text-red-750"
-                          >
-                            <LogOut className="h-3.5 w-3.5" />
-                            Sign Out
-                          </button>
-                        </div>
-                      </motion.div>
-                    </>
+          {/* Desktop Links & Auth + Single Shared Translate Control */}
+          <div className="flex items-center space-x-1">
+            <div className="hidden items-center space-x-1 lg:flex">
+              {NAV_LINKS.map((link) => (
+                <Link
+                  key={link.path}
+                  href={link.path}
+                  className={cn(
+                    "whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-bold tracking-wide transition-all",
+                    isActive(link.path)
+                      ? "border border-slate-200/80 bg-slate-900/5 text-amber-600 shadow-[0_0_15px_rgba(245,158,11,0.08)]"
+                      : "text-slate-600 hover:bg-slate-900/5 hover:text-slate-950",
                   )}
-                </AnimatePresence>
-              </div>
-            ) : (
-              <Link
-                to="/login"
-                className={`px-3 py-1.5 text-xs font-bold tracking-wide transition-all rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 ml-2 shadow-[0_2px_8px_rgba(245,158,11,0.2)]`}
-              >
-                Sign In
-              </Link>
-            )}
+                >
+                  {link.label}
+                </Link>
+              ))}
 
-            {/* Google Translate Wrapper */}
-            <div className="google-translate-wrapper flex items-center space-x-1.5 bg-slate-100 border border-slate-200 rounded-full px-2.5 py-0.5 shadow-inner scale-90 ml-1">
-              <Globe className="h-3.5 w-3.5 text-amber-500 animate-pulse" />
-              <div id="google_translate_element"></div>
+              {/* Profile Dropdown or Sign In */}
+              {isLoggedIn && userProfile ? (
+                <div className="relative ml-2">
+                  <button
+                    type="button"
+                    aria-label="Account menu"
+                    aria-expanded={isDropdownOpen}
+                    onClick={() => setIsDropdownOpen((prev) => !prev)}
+                    className="flex items-center gap-1.5 rounded-full border bg-slate-50 p-1 transition-all hover:border-amber-400 hover:bg-white focus:outline-none"
+                  >
+                    <div className="flex h-7 w-7 items-center justify-center overflow-hidden rounded-full bg-amber-500 text-xs font-black text-slate-950">
+                      {userProfile.photo ? (
+                        <ProtectedImage
+                          fileKey={userProfile.photo}
+                          alt="avatar"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        (userProfile.name?.charAt(0) || "U").toUpperCase()
+                      )}
+                    </div>
+                    <ChevronDown className="mr-1 h-3 w-3 text-slate-500" />
+                  </button>
+
+                  <AnimatePresence>
+                    {isDropdownOpen && (
+                      <>
+                        <div
+                          className="fixed inset-0 z-40"
+                          onClick={() => setIsDropdownOpen(false)}
+                        />
+
+                        <motion.div
+                          initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                          transition={{ duration: 0.15 }}
+                          className="absolute right-0 z-50 mt-2 w-48 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+                        >
+                          <div className="border-b bg-slate-50/50 p-3">
+                            <p className="truncate text-xs font-bold text-slate-900">
+                              {userProfile.name}
+                            </p>
+                            <p className="truncate font-mono text-[9px] text-slate-400">
+                              {userProfile.email}
+                            </p>
+                          </div>
+                          <div className="py-1">
+                            {userProfile.isAdmin ? (
+                              <Link
+                                href={routes.admin.dashboard}
+                                onClick={() => setIsDropdownOpen(false)}
+                                className="block px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-slate-950"
+                              >
+                                Admin Dashboard
+                              </Link>
+                            ) : (
+                              <Link
+                                href={routes.account.dashboard}
+                                onClick={() => setIsDropdownOpen(false)}
+                                className="block px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-slate-950"
+                              >
+                                My Dashboard
+                              </Link>
+                            )}
+                            <button
+                              type="button"
+                              onClick={handleLogout}
+                              className="flex w-full items-center gap-1.5 px-4 py-2 text-left text-xs font-bold text-red-600 hover:bg-red-50 hover:text-red-700"
+                            >
+                              <LogOut className="h-3.5 w-3.5" />
+                              Sign Out
+                            </button>
+                          </div>
+                        </motion.div>
+                      </>
+                    )}
+                  </AnimatePresence>
+                </div>
+              ) : (
+                <Link
+                  href={routes.auth.login}
+                  className="ml-2 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold tracking-wide text-slate-950 shadow-[0_2px_8px_rgba(245,158,11,0.2)] transition-all hover:bg-amber-600"
+                >
+                  Sign In
+                </Link>
+              )}
             </div>
-          </div>
 
-          {/* Mobile Menu Button */}
-          <div className="lg:hidden flex items-center space-x-1.5">
-            <div className="flex items-center bg-slate-100 border border-slate-200 rounded-full px-2 py-0.5 shadow-inner scale-90">
-              <div id="google_translate_element"></div>
+            {/* Single Google Translate Widget (shared across desktop & mobile) */}
+            <div className="google-translate-wrapper ml-1 flex scale-90 items-center space-x-1.5 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 shadow-inner">
+              <Globe className="hidden h-3.5 w-3.5 animate-pulse text-amber-500 sm:block" />
+              <div id="google_translate_element" />
             </div>
 
+            {/* Mobile Menu Button */}
             <button
-              onClick={() => setIsOpen(!isOpen)}
-              className="mobile-menu-btn text-slate-600 hover:text-amber-500 hover:bg-slate-900/5 p-2 rounded-lg transition-colors border border-transparent hover:border-slate-200"
+              type="button"
+              aria-label="Toggle navigation menu"
+              aria-expanded={isOpen}
+              onClick={() => setIsOpen((prev) => !prev)}
+              className="mobile-menu-btn rounded-lg border border-transparent p-2 text-slate-600 transition-colors hover:border-slate-200 hover:bg-slate-900/5 hover:text-amber-500 lg:hidden"
             >
-              {isOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+              {isOpen ? (
+                <X className="h-6 w-6" />
+              ) : (
+                <Menu className="h-6 w-6" />
+              )}
             </button>
           </div>
         </div>
@@ -280,52 +316,54 @@ export default function Navbar() {
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
-            className="lg:hidden bg-white border-b border-slate-200 backdrop-blur-xl overflow-hidden"
+            className="overflow-hidden border-b border-slate-200 bg-white backdrop-blur-xl lg:hidden"
           >
-            <div className="px-3 pt-2 pb-5 space-y-1 sm:px-3">
-              {navLinks.map((link) => (
+            <div className="space-y-1 px-3 pb-5 pt-2 sm:px-3">
+              {NAV_LINKS.map((link) => (
                 <Link
                   key={link.path}
-                  to={link.path}
+                  href={link.path}
                   onClick={() => setIsOpen(false)}
-                  className={`block px-4 py-2.5 rounded-lg text-sm font-semibold tracking-wide transition-all ${
+                  className={cn(
+                    "block rounded-lg px-4 py-2.5 text-sm font-semibold tracking-wide transition-all",
                     isActive(link.path)
-                      ? "bg-amber-500/10 text-amber-600 border-l-4 border-amber-500"
-                      : "text-slate-600 hover:bg-slate-900/5 hover:text-slate-950"
-                  }`}
+                      ? "border-l-4 border-amber-500 bg-amber-500/10 text-amber-600"
+                      : "text-slate-600 hover:bg-slate-900/5 hover:text-slate-950",
+                  )}
                 >
                   {link.label}
                 </Link>
               ))}
 
               {isLoggedIn && userProfile ? (
-                <div className="border-t border-slate-200 mt-2 pt-2 space-y-1">
-                  <p className="px-4 py-1.5 text-[10px] uppercase tracking-wider text-slate-400 font-bold">
+                <div className="mt-2 space-y-1 border-t border-slate-200 pt-2">
+                  <p className="px-4 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                     Connected: {userProfile.name}
                   </p>
                   {userProfile.isAdmin ? (
                     <Link
-                      to="/admin/dashboard"
+                      href={routes.admin.dashboard}
                       onClick={() => setIsOpen(false)}
-                      className="block px-4 py-2.5 rounded-lg text-sm font-bold text-slate-700 hover:bg-slate-900/5"
+                      className="block rounded-lg px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-900/5"
                     >
                       Admin Dashboard
                     </Link>
                   ) : (
                     <Link
-                      to="/dashboard"
+                      href={routes.account.dashboard}
                       onClick={() => setIsOpen(false)}
-                      className="block px-4 py-2.5 rounded-lg text-sm font-bold text-slate-700 hover:bg-slate-900/5"
+                      className="block rounded-lg px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-900/5"
                     >
                       My Dashboard
                     </Link>
                   )}
                   <button
+                    type="button"
                     onClick={() => {
                       setIsOpen(false);
                       handleLogout();
                     }}
-                    className="flex w-full items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-bold text-red-650 hover:bg-red-50"
+                    className="flex w-full items-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50"
                   >
                     <LogOut className="h-4 w-4" />
                     Sign Out
@@ -333,9 +371,9 @@ export default function Navbar() {
                 </div>
               ) : (
                 <Link
-                  to="/login"
+                  href={routes.auth.login}
                   onClick={() => setIsOpen(false)}
-                  className={`block px-4 py-2.5 rounded-lg text-sm font-bold bg-amber-500 text-slate-950 text-center tracking-wide`}
+                  className="block rounded-lg bg-amber-500 px-4 py-2.5 text-center text-sm font-bold tracking-wide text-slate-950"
                 >
                   Sign In
                 </Link>

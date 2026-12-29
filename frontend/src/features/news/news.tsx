@@ -1,7 +1,10 @@
+"use client";
+
 import { useEffect, useState } from "react";
 import { Loader2, Play, Youtube, AlertCircle } from "lucide-react";
 import { motion } from "framer-motion";
-import Tilt from "../../components/ui/Tilt";
+import { env } from "@/env.mjs";
+import Tilt from "@/components/ui/Tilt";
 
 const FALLBACK_NEWS = [
   {
@@ -38,12 +41,30 @@ const FALLBACK_NEWS = [
   }
 ];
 
+interface NewsVideoItem {
+  id: string;
+  title: string;
+  thumbnail: string;
+  url: string;
+  date: string;
+  type: string;
+}
+
+interface NewsYouTubeItem {
+  id: { videoId?: string } | string;
+  snippet: {
+    title: string;
+    publishedAt: string;
+    thumbnails: { high: { url: string } };
+  };
+}
+
 export default function News() {
-  const [videos, setVideos] = useState<Record<string, unknown>[]>([]);
+  const [videos, setVideos] = useState<NewsVideoItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [usingFallback, setUsingFallback] = useState(false);
 
-  const API_KEY = import.meta.env.VITE_YOUTUBE_API_KEY || "AIzaSyB6Y1I4Er3OwxcPptHjgdfiR1kbojfS_9U";
+  const API_KEY = env.NEXT_PUBLIC_YOUTUBE_API_KEY || "AIzaSyB6Y1I4Er3OwxcPptHjgdfiR1kbojfS_9U";
   const CHANNEL_ID = "UCRqJl-zz5ms9ChNewecmrjw";
   const API_URL = `https://www.googleapis.com/youtube/v3/search?key=${API_KEY}&channelId=${CHANNEL_ID}&part=snippet&type=video&order=date&maxResults=12`;
 
@@ -65,18 +86,21 @@ export default function News() {
       })
       .then((data) => {
         if (data.items && data.items.length > 0) {
-          const formattedVideos = data.items.map((item: Record<string, unknown>) => ({
-            id: item.id?.videoId || item.id,
-            title: item.snippet.title,
-            thumbnail: item.snippet.thumbnails.high.url,
-            url: `https://www.youtube.com/watch?v=${item.id?.videoId || item.id}`,
-            date: new Date(item.snippet.publishedAt).toLocaleDateString("en-IN", {
-              year: "numeric",
-              month: "short",
-              day: "numeric",
-            }),
-            type: "Official Broadcast"
-          }));
+          const formattedVideos: NewsVideoItem[] = (data.items as NewsYouTubeItem[]).map((item) => {
+            const videoId = typeof item.id === "string" ? item.id : (item.id?.videoId ?? "");
+            return {
+              id: videoId,
+              title: item.snippet.title,
+              thumbnail: item.snippet.thumbnails.high.url,
+              url: `https://www.youtube.com/watch?v=${videoId}`,
+              date: new Date(item.snippet.publishedAt).toLocaleDateString("en-IN", {
+                year: "numeric",
+                month: "short",
+                day: "numeric",
+              }),
+              type: "Official Broadcast",
+            };
+          });
           setVideos(formattedVideos);
         } else {
           throw new Error("No items returned");

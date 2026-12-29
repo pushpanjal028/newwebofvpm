@@ -1,4 +1,4 @@
-import { fetchWithAuth } from "./client";
+import { BASE_URL, fetchWithAuth } from "./client";
 
 export const getAdminStats = async () => {
   const res = await fetchWithAuth("/admin/stats");
@@ -99,7 +99,7 @@ export const updateCashbackStatus = async (
 
 export const bulkPrintCards = async (userIds: string[]) => {
   const token = localStorage.getItem("vpm_token");
-  const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/admin/bulk-print`, {
+  const response = await fetch(`${BASE_URL}/admin/bulk-print`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

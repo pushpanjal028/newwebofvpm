@@ -1,5 +1,7 @@
+"use client";
+
 import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useRouter } from "next/navigation";
 import {
   Users, CheckCircle2, XCircle, Clock, Search, LogOut,
   SlidersHorizontal, Edit3, Trash2, Check, X, ShieldAlert, Eye, FileText, ChevronLeft, ChevronRight,
@@ -16,35 +18,115 @@ import {
   resetMemberPassword, forceEmailVerification, updateAccountStatus,
   getAdmins, createAdmin, updateAdminRole, deleteAdmin,
   getAdminAnalytics, bulkPrintCards
-} from "../../api";
-import ProtectedImage from "../../components/common/ProtectedImage";
+} from "@/api";
+import ProtectedImage from "@/components/common/ProtectedImage";
+import { routes } from "@/config/routes";
+import { getErrorMessage } from "@/lib/utils/cn";
 import { CashbackManagement } from "./CashbackManagement";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, BarChart, Bar } from "recharts";
 
+interface AdminSessionUser {
+  _id?: string;
+  id?: string;
+  name?: string;
+  email?: string;
+  isAdmin?: boolean;
+  adminRole?: string;
+}
+
+interface AdminMemberRecord {
+  _id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  organization?: string;
+  state?: string;
+  city?: string;
+  designation?: string;
+  photo?: string;
+  documentProof?: string;
+  documentProofBack?: string;
+  paymentStatus: string;
+  paymentReferenceId?: string;
+  paymentScreenshot?: string;
+  paymentRejectionReason?: string;
+  paymentNotes?: string;
+  approvalStatus: string;
+  membershipId?: string;
+  membershipRejectionReason?: string;
+  coordinatorCode?: string;
+  accountStatus?: string;
+  isEmailVerified?: boolean;
+}
+
+interface AdminAnalyticsData {
+  monthlyGrowth: Array<{ name: string; members: number }>;
+  monthlyRevenue: Array<{ name: string; revenue: number }>;
+  stateDistribution: Array<{ name: string; value: number }>;
+}
+
+interface AdminAuditLogRecord {
+  _id: string;
+  adminEmail: string;
+  action: string;
+  targetUserId?: { name?: string; email?: string } | null;
+  details?: Record<string, unknown>;
+  createdAt: string;
+}
+
+interface AdminGalleryPhotoRecord {
+  _id: string;
+  title: string;
+  imageUrl: string;
+  category?: string;
+  createdAt: string;
+}
+
+interface AdminAccountRecord {
+  _id: string;
+  name: string;
+  email: string;
+  adminRole?: string;
+}
+
+interface EditMemberFormData {
+  name: string;
+  phone: string;
+  organization: string;
+  state: string;
+  city: string;
+  designation: string;
+  photo: string;
+  documentProof: string;
+  documentProofBack: string;
+  paymentReferenceId: string;
+  paymentScreenshot: string;
+}
+
 export default function AdminDashboard() {
-  const navigate = useNavigate();
+  const router = useRouter();
 
 
   // Authentication check
-  const [currentAdmin, setCurrentAdmin] = useState<Record<string, unknown> | null>(null);
+  const [currentAdmin, setCurrentAdmin] = useState<AdminSessionUser | null>(null);
 
   useEffect(() => {
     const token = localStorage.getItem("vpm_token");
     const user = localStorage.getItem("vpm_user");
     if (!token || !user) {
-      navigate("/admin-login");
+      router.push(routes.auth.login);
       return;
     }
     try {
       const parsed = JSON.parse(user);
       if (!parsed.isAdmin) {
-        navigate("/admin-login");
+        router.push(routes.auth.login);
       }
       setCurrentAdmin(parsed);
     } catch {
-      navigate("/admin-login");
+      router.push(routes.auth.login);
     }
-  }, [navigate]);
+  }, [router]);
 
   // Tabs: "members", "logs", "gallery", "cashbacks", "admins", or "analytics"
   const [activeTab, setActiveTab] = useState<"members" | "logs" | "gallery" | "cashbacks" | "admins" | "analytics">("analytics");
@@ -59,7 +141,7 @@ export default function AdminDashboard() {
   });
 
   // Members list & Pagination
-  const [members, setMembers] = useState<Record<string, unknown>[]>([]);
+  const [members, setMembers] = useState<AdminMemberRecord[]>([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalMembers, setTotalMembers] = useState(0);
@@ -69,7 +151,7 @@ export default function AdminDashboard() {
   const [bulkPrintLoading, setBulkPrintLoading] = useState(false);
 
   // Analytics
-  const [analytics, setAnalytics] = useState<Record<string, unknown> | null>(null);
+  const [analytics, setAnalytics] = useState<AdminAnalyticsData | null>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
 
   // Filters
@@ -78,7 +160,7 @@ export default function AdminDashboard() {
   const [approvalFilter, setApprovalFilter] = useState("");
 
   // Audit Logs & Pagination
-  const [auditLogs, setAuditLogs] = useState<Record<string, unknown>[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AdminAuditLogRecord[]>([]);
   const [logPage, setLogPage] = useState(1);
   const [logTotalPages, setLogTotalPages] = useState(1);
 
@@ -87,7 +169,7 @@ export default function AdminDashboard() {
   const [, setCashbacksLoading] = useState(false);
 
   // Photo Gallery Management State
-  const [galleryPhotos, setGalleryPhotos] = useState<Record<string, unknown>[]>([]);
+  const [galleryPhotos, setGalleryPhotos] = useState<AdminGalleryPhotoRecord[]>([]);
   const [galleryLoading, setGalleryLoading] = useState(false);
   const [galleryTitle, setGalleryTitle] = useState("");
   const [galleryCategory, setGalleryCategory] = useState("Events");
@@ -95,7 +177,7 @@ export default function AdminDashboard() {
   const [galleryUploadLoading, setGalleryUploadLoading] = useState(false);
 
   // Admin Management State
-  const [admins, setAdmins] = useState<Record<string, unknown>[]>([]);
+  const [admins, setAdmins] = useState<AdminAccountRecord[]>([]);
   const [, setAdminLoading] = useState(false);
   const [newAdminEmail, setNewAdminEmail] = useState("");
   const [newAdminName, setNewAdminName] = useState("");
@@ -127,7 +209,7 @@ export default function AdminDashboard() {
       setNewAdminPassword("");
       fetchAdmins();
     } catch (err: unknown) {
-      setError(err.message || "Failed to create admin.");
+      setError(getErrorMessage(err, "Failed to create admin."));
     } finally {
       setActionLoading(false);
     }
@@ -162,7 +244,7 @@ export default function AdminDashboard() {
       setSuccess("Administrator removed.");
       fetchAdmins();
     } catch (err: unknown) {
-      setError(err.message || "Failed to remove admin.");
+      setError(getErrorMessage(err, "Failed to remove admin."));
     } finally {
       setActionLoading(false);
     }
@@ -216,7 +298,7 @@ export default function AdminDashboard() {
       setGalleryFile(null);
       fetchGalleryPhotos();
     } catch (err: unknown) {
-      setError(err.message || "Failed to upload gallery photo.");
+      setError(getErrorMessage(err, "Failed to upload gallery photo."));
     } finally {
       setGalleryUploadLoading(false);
     }
@@ -232,7 +314,7 @@ export default function AdminDashboard() {
       setSuccess("Photo deleted from gallery successfully.");
       fetchGalleryPhotos();
     } catch (err: unknown) {
-      setError(err.message || "Failed to delete photo from gallery.");
+      setError(getErrorMessage(err, "Failed to delete photo from gallery."));
     } finally {
       setActionLoading(false);
     }
@@ -246,7 +328,7 @@ export default function AdminDashboard() {
   const [success, setSuccess] = useState("");
 
   // Detail Inspector Modal
-  const [inspectingMember, setInspectingMember] = useState<Record<string, unknown> | null>(null);
+  const [inspectingMember, setInspectingMember] = useState<AdminMemberRecord | null>(null);
   
   // Image/Document Viewer Modal
   const [viewingFileUrl, setViewingFileUrl] = useState<string | null>(null);
@@ -274,15 +356,15 @@ export default function AdminDashboard() {
       const url = await fetchSecureDocumentUrl(fileKey);
       setViewingFileUrl(url);
     } catch (err: unknown) {
-      setPreviewError(err.message || "Unable to load document.");
+      setPreviewError(getErrorMessage(err, "Unable to load document."));
     } finally {
       setPreviewLoading(false);
     }
   };
 
   // Edit Modal
-  const [editingMember, setEditingMember] = useState<Record<string, unknown> | null>(null);
-  const [editFormData, setEditFormData] = useState({
+  const [editingMember, setEditingMember] = useState<AdminMemberRecord | null>(null);
+  const [editFormData, setEditFormData] = useState<EditMemberFormData>({
     name: "",
     phone: "",
     organization: "",
@@ -292,6 +374,8 @@ export default function AdminDashboard() {
     photo: "",
     documentProof: "",
     documentProofBack: "",
+    paymentReferenceId: "",
+    paymentScreenshot: "",
   });
   const [editPhotoLoading, setEditPhotoLoading] = useState(false);
   const [editDocLoading, setEditDocLoading] = useState(false);
@@ -308,7 +392,7 @@ export default function AdminDashboard() {
         setEditFormData({ ...editFormData, photo: presigned.key });
         setSuccess("Photo uploaded and staged for save.");
       } catch (err: unknown) {
-        setError(err.message || "Failed to upload photo");
+        setError(getErrorMessage(err, "Failed to upload photo"));
       } finally {
         setEditPhotoLoading(false);
       }
@@ -325,7 +409,7 @@ export default function AdminDashboard() {
         setEditFormData({ ...editFormData, documentProof: presigned.key });
         setSuccess("Document uploaded and staged for save.");
       } catch (err: unknown) {
-        setError(err.message || "Failed to upload document");
+        setError(getErrorMessage(err, "Failed to upload document"));
       } finally {
         setEditDocLoading(false);
       }
@@ -342,7 +426,7 @@ export default function AdminDashboard() {
         setEditFormData({ ...editFormData, documentProofBack: presigned.key });
         setSuccess("Aadhar back uploaded and staged for save.");
       } catch (err: unknown) {
-        setError(err.message || "Failed to upload aadhar back");
+        setError(getErrorMessage(err, "Failed to upload aadhar back"));
       } finally {
         setEditDocBackLoading(false);
       }
@@ -359,7 +443,7 @@ export default function AdminDashboard() {
         setEditFormData({ ...editFormData, paymentScreenshot: presigned.key });
         setSuccess("Payment receipt uploaded and staged for save.");
       } catch (err: unknown) {
-        setError(err.message || "Failed to upload payment receipt");
+        setError(getErrorMessage(err, "Failed to upload payment receipt"));
       } finally {
         setEditPaymentLoading(false);
       }
@@ -393,7 +477,7 @@ export default function AdminDashboard() {
       setTotalMembers(data.total);
     } catch (err: unknown) {
       console.error("Error fetching members:", err);
-      setError(err.message || "Failed to load directory.");
+      setError(getErrorMessage(err, "Failed to load directory."));
     } finally {
       setLoading(false);
     }
@@ -470,7 +554,7 @@ export default function AdminDashboard() {
       setSuccess("Bulk PDF generated and downloaded.");
       setSelectedUserIds([]);
     } catch (err: unknown) {
-      setError(err.message || "Failed to generate bulk PDF.");
+      setError(getErrorMessage(err, "Failed to generate bulk PDF."));
     } finally {
       setBulkPrintLoading(false);
     }
@@ -506,7 +590,7 @@ export default function AdminDashboard() {
   // Logout handler
   const handleLogout = () => {
     clearAuth();
-    navigate("/admin-login");
+    router.push(routes.auth.login);
   };
 
   // Verify Payment Status Action
@@ -530,7 +614,7 @@ export default function AdminDashboard() {
         setInspectingMember({ ...inspectingMember, paymentStatus: status, paymentRejectionReason: status === "rejected" ? rejectionReason : undefined, paymentNotes });
       }
     } catch (err: unknown) {
-      setError(err.message || "Operation failed.");
+      setError(getErrorMessage(err, "Operation failed."));
     } finally {
       setActionLoading(false);
     }
@@ -556,7 +640,7 @@ export default function AdminDashboard() {
         setInspectingMember({ ...inspectingMember, approvalStatus: status, membershipRejectionReason: status === "rejected" ? rejectionReason : undefined });
       }
     } catch (err: unknown) {
-      setError(err.message || "Operation failed.");
+      setError(getErrorMessage(err, "Operation failed."));
     } finally {
       setActionLoading(false);
     }
@@ -570,12 +654,12 @@ export default function AdminDashboard() {
     setError("");
     setSuccess("");
     try {
-      await updateMemberDetails(editingMember._id, editFormData);
+      await updateMemberDetails(editingMember._id, { ...editFormData });
       setSuccess("Member details updated successfully.");
       setEditingMember(null);
       fetchMembers();
     } catch (err: unknown) {
-      setError(err.message || "Failed to update member.");
+      setError(getErrorMessage(err, "Failed to update member."));
     } finally {
       setActionLoading(false);
     }
@@ -624,7 +708,7 @@ export default function AdminDashboard() {
       fetchMembers();
       fetchStats();
     } catch (err: unknown) {
-      setError(err.message || "Failed to upload manual payment receipt.");
+      setError(getErrorMessage(err, "Failed to upload manual payment receipt."));
     } finally {
       setActionLoading(false);
     }
@@ -664,7 +748,7 @@ export default function AdminDashboard() {
       fetchStats();
       fetchMembers();
     } catch (err: unknown) {
-      setError(err.message || "Failed to delete application.");
+      setError(getErrorMessage(err, "Failed to delete application."));
     } finally {
       setActionLoading(false);
     }
@@ -680,7 +764,7 @@ export default function AdminDashboard() {
       await resetMemberPassword(id);
       setSuccess("Password reset successfully. Email sent to member.");
     } catch (err: unknown) {
-      setError(err.message || "Failed to reset password.");
+      setError(getErrorMessage(err, "Failed to reset password."));
     } finally {
       setActionLoading(false);
     }
@@ -699,7 +783,7 @@ export default function AdminDashboard() {
       }
       fetchMembers();
     } catch (err: unknown) {
-      setError(err.message || "Failed to reset email verification.");
+      setError(getErrorMessage(err, "Failed to reset email verification."));
     } finally {
       setActionLoading(false);
     }
@@ -718,7 +802,7 @@ export default function AdminDashboard() {
       }
       fetchMembers();
     } catch (err: unknown) {
-      setError(err.message || "Failed to update account status.");
+      setError(getErrorMessage(err, "Failed to update account status."));
     } finally {
       setActionLoading(false);
     }
@@ -1331,7 +1415,7 @@ export default function AdminDashboard() {
                         </select>
                       </td>
                       <td className="py-3 text-right">
-                        {admin.email !== currentAdmin.email && (
+                        {admin.email !== currentAdmin?.email && (
                           <button onClick={() => handleDeleteAdmin(admin._id)} className="text-red-600 hover:bg-red-50 p-1.5 rounded text-xs font-bold">Delete</button>
                         )}
                       </td>
@@ -1555,7 +1639,7 @@ export default function AdminDashboard() {
                     <div className="flex gap-2 flex-wrap">
                       {inspectingMember.photo && (
                         <button
-                          onClick={() => handleViewSecureDocument(inspectingMember.photo)}
+                          onClick={() => handleViewSecureDocument(inspectingMember.photo ?? "")}
                           className="flex items-center gap-1 bg-slate-50 border p-2 rounded-xl text-xs hover:border-amber-300 font-bold transition-all text-slate-700"
                         >
                           <Eye className="h-3.5 w-3.5" /> Profile Photo
@@ -1563,7 +1647,7 @@ export default function AdminDashboard() {
                       )}
                       {inspectingMember.documentProof && (
                         <button
-                          onClick={() => handleViewSecureDocument(inspectingMember.documentProof)}
+                          onClick={() => handleViewSecureDocument(inspectingMember.documentProof ?? "")}
                           className="flex items-center gap-1 bg-slate-50 border p-2 rounded-xl text-xs hover:border-amber-300 font-bold transition-all text-slate-700"
                         >
                           <FileText className="h-3.5 w-3.5" /> Aadhar Front
@@ -1571,7 +1655,7 @@ export default function AdminDashboard() {
                       )}
                       {inspectingMember.documentProofBack && (
                         <button
-                          onClick={() => handleViewSecureDocument(inspectingMember.documentProofBack)}
+                          onClick={() => handleViewSecureDocument(inspectingMember.documentProofBack ?? "")}
                           className="flex items-center gap-1 bg-slate-50 border p-2 rounded-xl text-xs hover:border-amber-300 font-bold transition-all text-slate-700"
                         >
                           <FileText className="h-3.5 w-3.5" /> Aadhar Back
@@ -1599,12 +1683,14 @@ export default function AdminDashboard() {
                         <p className="text-xs">
                           Reference ID: <strong className="font-mono text-amber-700 font-bold">{inspectingMember.paymentReferenceId}</strong>
                         </p>
-                        <button
-                          onClick={() => handleViewSecureDocument(inspectingMember.paymentScreenshot)}
-                          className="flex items-center gap-1 bg-slate-50 border p-2 rounded-xl text-xs hover:border-amber-300 font-bold transition-all text-slate-700"
-                        >
-                          <Eye className="h-3.5 w-3.5" /> View Payment Screenshot
-                        </button>
+                        {inspectingMember.paymentScreenshot && (
+                          <button
+                            onClick={() => handleViewSecureDocument(inspectingMember.paymentScreenshot ?? "")}
+                            className="flex items-center gap-1 bg-slate-50 border p-2 rounded-xl text-xs hover:border-amber-300 font-bold transition-all text-slate-700"
+                          >
+                            <Eye className="h-3.5 w-3.5" /> View Payment Screenshot
+                          </button>
+                        )}
                       </div>
                     ) : showAdminUploadPayment ? (
                       <form onSubmit={handleAdminManualPaymentSubmit} className="mt-3 space-y-3 p-3 bg-amber-50/50 rounded-xl border border-amber-200">

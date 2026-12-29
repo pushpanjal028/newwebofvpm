@@ -1,14 +1,19 @@
-import { Link } from 'react-router-dom';
+"use client";
+
+import Link from "next/link";
 import { Users, Award, Globe, ArrowRight, Play, BookOpen, ShieldAlert, X, Youtube, Loader2 } from 'lucide-react';
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 
-import chairmanImg from "../../assets/leadership/chairman.jpeg";
-import trusteeImg from "../../assets/leadership/geeta.png";
-import meetingImg from "../../assets/activity/meeting.jpeg";
-import trainingImg from "../../assets/activity/training.jpeg";
-import pressmeetImg from "../../assets/activity/pressmeet.jpeg";
-import fieldworkImg from "../../assets/activity/fieldwork.jpeg";
+import chairmanImg from "@/assets/leadership/chairman.jpeg";
+import trusteeImg from "@/assets/leadership/geeta.png";
+import meetingImg from "@/assets/activity/meeting.jpeg";
+import trainingImg from "@/assets/activity/training.jpeg";
+import pressmeetImg from "@/assets/activity/pressmeet.jpeg";
+import fieldworkImg from "@/assets/activity/fieldwork.jpeg";
+import { routes } from "@/config/routes";
+import { env } from "@/env.mjs";
+import { resolveAssetSrc } from "@/lib/utils/cn";
 import Contact from "../contact/contact";
 import OurActivities from "../activities/OurActivity";
 import Tilt from "../../components/ui/Tilt";
@@ -16,13 +21,28 @@ import GlobeCanvas from "../../components/ui/GlobeCanvas";
 import AcademyBanner from "./components/AcademyBanner";
 import AcademyPopup from "./components/AcademyPopup";
 
+interface HomeVideoItem {
+  id: string;
+  title: string;
+  thumbnail: string;
+  url: string;
+}
+
+interface YouTubeApiItem {
+  id: { videoId?: string } | string;
+  snippet: {
+    title: string;
+    thumbnails: { high: { url: string } };
+  };
+}
+
 export default function Home() {
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
-  const [videos, setVideos] = useState<Record<string, unknown>[]>([]);
+  const [videos, setVideos] = useState<HomeVideoItem[]>([]);
   const [loadingVideos, setLoadingVideos] = useState(true);
 
   useEffect(() => {
-    const API_KEY = import.meta.env.VITE_YOUTUBE_API_KEY || "AIzaSyB6Y1I4Er3OwxcPptHjgdfiR1kbojfS_9U";
+    const API_KEY = env.NEXT_PUBLIC_YOUTUBE_API_KEY || "AIzaSyB6Y1I4Er3OwxcPptHjgdfiR1kbojfS_9U";
     const CHANNEL_ID = "UCRqJl-zz5ms9ChNewecmrjw";
     const API_URL = `https://www.googleapis.com/youtube/v3/search?key=${API_KEY}&channelId=${CHANNEL_ID}&part=snippet&type=video&order=date&maxResults=3`;
 
@@ -30,12 +50,15 @@ export default function Home() {
       .then((res) => res.json())
       .then((data) => {
         if (data.items) {
-          const formattedVideos = data.items.map((item: Record<string, unknown>) => ({
-            id: item.id?.videoId || item.id,
-            title: item.snippet.title,
-            thumbnail: item.snippet.thumbnails.high.url,
-            url: `https://www.youtube.com/watch?v=${item.id?.videoId || item.id}`,
-          }));
+          const formattedVideos: HomeVideoItem[] = (data.items as YouTubeApiItem[]).map((item) => {
+            const videoId = typeof item.id === "string" ? item.id : (item.id?.videoId ?? "");
+            return {
+              id: videoId,
+              title: item.snippet.title,
+              thumbnail: item.snippet.thumbnails.high.url,
+              url: `https://www.youtube.com/watch?v=${videoId}`,
+            };
+          });
           setVideos(formattedVideos);
         }
         setLoadingVideos(false);
@@ -113,14 +136,14 @@ export default function Home() {
             className="flex flex-col sm:flex-row justify-center items-center gap-4 pt-4"
           >
             <Link
-              to="/registration"
+              href={routes.auth.registration}
               className="group relative w-full sm:w-auto inline-flex items-center justify-center bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-bold px-8 py-3.5 rounded-xl transition-all shadow-[0_0_20px_rgba(245,158,11,0.15)] hover:shadow-[0_0_30px_rgba(245,158,11,0.35)] hover:scale-[1.03]"
             >
               Join Our Global Alliance
               <ArrowRight className="ml-2 h-5 w-5 group-hover:translate-x-1.5 transition-transform" />
             </Link>
             <Link
-              to="/about"
+              href={routes.about}
               className="w-full sm:w-auto inline-flex items-center justify-center bg-white dark:bg-slate-900/60 hover:bg-slate-100 dark:hover:bg-slate-900/95 text-slate-800 dark:text-white border border-slate-200 dark:border-white/10 px-8 py-3.5 rounded-xl font-bold transition-all hover:scale-[1.03]"
             >
               Explore Mission
@@ -166,7 +189,7 @@ export default function Home() {
                 <div className="relative mb-6">
                   <div className="absolute inset-0 bg-amber-500/20 blur-md rounded-xl" />
                   <img
-                    src={chairmanImg}
+                    src={resolveAssetSrc(chairmanImg)}
                     alt="Mr. Sanjay Kumar Shukla"
                     className="relative w-36 h-36 rounded-xl object-cover border-2 border-slate-200 dark:border-white/10 shadow-xl"
                   />
@@ -194,7 +217,7 @@ export default function Home() {
                 <div className="relative mb-6">
                   <div className="absolute inset-0 bg-amber-500/20 blur-md rounded-xl" />
                   <img
-                    src={trusteeImg}
+                    src={resolveAssetSrc(trusteeImg)}
                     alt="Mrs. Geeta Shukla"
                     className="relative w-36 h-36 rounded-xl object-cover border-2 border-slate-200 dark:border-white/10 shadow-xl"
                   />
@@ -232,10 +255,10 @@ export default function Home() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
             {[
-              { img: meetingImg, title: "Organizational Meetings", desc: "Forums to map media strategies, formulate support panels, and enforce ethical codes." },
-              { img: trainingImg, title: "Training Workshops", desc: "Educational drives to train ground correspondents in digital safety and news validation." },
-              { img: pressmeetImg, title: "Press Conferences", desc: "Active interactions addressing press freedom constraints and media transparency concerns." },
-              { img: fieldworkImg, title: "Ground Activities", desc: "Direct coordinate groups deployed to aid media professionals facing field challenges." }
+              { img: resolveAssetSrc(meetingImg), title: "Organizational Meetings", desc: "Forums to map media strategies, formulate support panels, and enforce ethical codes." },
+              { img: resolveAssetSrc(trainingImg), title: "Training Workshops", desc: "Educational drives to train ground correspondents in digital safety and news validation." },
+              { img: resolveAssetSrc(pressmeetImg), title: "Press Conferences", desc: "Active interactions addressing press freedom constraints and media transparency concerns." },
+              { img: resolveAssetSrc(fieldworkImg), title: "Ground Activities", desc: "Direct coordinate groups deployed to aid media professionals facing field challenges." }
             ].map((act, index) => (
               <Tilt key={index}>
                 <div className="relative group overflow-hidden glassmorphism-card rounded-2xl h-full flex flex-col">
@@ -368,7 +391,7 @@ export default function Home() {
                   <Youtube className="h-6 w-6 text-red-600" />
                   Latest News Broadcasts
                 </h2>
-                <Link to="/news" className="text-xs font-bold text-amber-600 dark:text-amber-400 hover:underline">
+                <Link href={routes.news} className="text-xs font-bold text-amber-600 dark:text-amber-400 hover:underline">
                   View All
                 </Link>
               </div>
@@ -431,7 +454,7 @@ export default function Home() {
           </p>
           <div className="pt-4">
             <Link
-              to="/registration"
+              href={routes.auth.registration}
               className="inline-block bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-extrabold px-10 py-4 rounded-xl transition-all shadow-[0_0_20px_rgba(245,158,11,0.15)] hover:shadow-[0_0_35px_rgba(245,158,11,0.35)] hover:scale-[1.03]"
             >
               Get Registered Membership
