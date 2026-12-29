@@ -1,7 +1,11 @@
-import axios from "axios";
+import axios, { type InternalAxiosRequestConfig } from "axios";
+
+import { routes } from "@/config/routes";
 import { env } from "@/env.mjs";
-import { AUTH_STORAGE_KEYS } from "@/lib/constants/auth";
-import { isClient } from "@/lib/utils/cn";
+import { AUTH_EVENTS, AUTH_STORAGE_KEYS } from "@/lib/constants/auth";
+import { ERROR_CODES } from "@/lib/constants/error-codes";
+import { isClient } from "@/lib/utils/is-client";
+import type { ApiError } from "@/types/api-response";
 
 export function resolveApiBaseUrl(): string {
   if (env.NEXT_PUBLIC_API_URL) {
@@ -19,11 +23,38 @@ export function resolveApiBaseUrl(): string {
   return "http://localhost:5000/api";
 }
 
-export const apiClient = axios.create({
+const apiUrl = resolveApiBaseUrl();
+
+const HEADERS = {
+  "Content-Type": "application/json",
+};
+
+const apiClient = axios.create({
+  baseURL: apiUrl,
+  headers: {
+    ...HEADERS,
+  },
   withCredentials: true,
 });
 
-apiClient.interceptors.request.use((config) => {
+const clearStoredSession = () => {
+  if (!isClient()) {
+    return;
+  }
+
+  localStorage.removeItem(AUTH_STORAGE_KEYS.TOKEN);
+  localStorage.removeItem(AUTH_STORAGE_KEYS.USER);
+  window.dispatchEvent(new Event(AUTH_EVENTS.STORAGE));
+};
+
+const redirectToSignIn = () => {
+  clearStoredSession();
+  if (isClient() && window.location.pathname !== routes.auth.login) {
+    window.location.replace(routes.auth.login);
+  }
+};
+
+apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   config.baseURL = resolveApiBaseUrl();
 
   if (isClient()) {
@@ -38,11 +69,19 @@ apiClient.interceptors.request.use((config) => {
 
 apiClient.interceptors.response.use(
   (response) => response,
-  (error) => {
-    const message =
-      error?.response?.data?.message ||
-      error?.message ||
-      "Something went wrong";
-    return Promise.reject(new Error(message));
+  (error: ApiError) => {
+    const sessionExpired =
+      error?.response?.status === 401 &&
+      error.response.data?.messageCode === ERROR_CODES.SESSION_EXPIRED;
+
+    // Only the backend's auth guard sends SESSION_EXPIRED. Other 401 errors
+    // (such as wrong password on login) propagate straight to the caller.
+    if (sessionExpired) {
+      redirectToSignIn();
+    }
+
+    return Promise.reject(error);
   },
 );
+
+export { apiClient, apiUrl };

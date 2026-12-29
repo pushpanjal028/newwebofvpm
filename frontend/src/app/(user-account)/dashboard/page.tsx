@@ -1,10 +1,10 @@
 import { ProtectedRoute } from "@/components/common/auth-guard";
-import UserDashboard from "@/features/dashboard/UserDashboard";
+import MemberDashboard from "@/module/profile/templates/member-dashboard";
 
 export default function DashboardPage() {
   return (
     <ProtectedRoute>
-      <UserDashboard />
+      <MemberDashboard />
     </ProtectedRoute>
   );
 }
