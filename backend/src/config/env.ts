@@ -27,6 +27,9 @@ const envSchema = z.object({
   // Active Provider Selectors
   AUTH_PROVIDER: z.enum(["google", "workos"]).default("google"),
   EMAIL_PROVIDER: z.enum(["nodemailer", "aws"]).default("nodemailer"),
+  FILE_STORAGE_PROVIDER: z.enum(["s3"]).default("s3"),
+  PDF_PROVIDER: z.enum(["puppeteer"]).default("puppeteer"),
+  TRANSLATION_PROVIDER: z.enum(["google"]).default("google"),
 
   // Auth & Security
   JWT_SECRET: z.string().min(1, "JWT_SECRET is required"),
