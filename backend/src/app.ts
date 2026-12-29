@@ -10,7 +10,7 @@ import { AuthRouter } from "@/modules/auth/index";
 import { GalleryRouter } from "@/modules/gallery/index";
 import memberRouter from "@/modules/member/index";
 import paymentRouter from "@/modules/payment/index";
-import paymentDetailsRouter from "@/modules/paymentDetails/paymentDetails.routes";
+import { PaymentDetailsRouter } from "@/modules/payment-details/index";
 import uploadRouter from "@/modules/upload/index";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -62,7 +62,7 @@ app.use("/api/admin", adminRouter);
 app.use("/api/members", memberRouter);
 app.use("/api/uploads", uploadRouter);
 app.use("/api/gallery", new GalleryRouter().router);
-app.use("/api/payment-details", paymentDetailsRouter);
+app.use("/api/payment-details", new PaymentDetailsRouter().router);
 
 // Global error handler
 app.use(globalErrorHandler);

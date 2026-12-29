@@ -92,3 +92,13 @@ export const REFERRAL_SOURCE = {
 
 export type ReferralSource =
   (typeof REFERRAL_SOURCE)[keyof typeof REFERRAL_SOURCE];
+
+export const PAYMENT_DETAILS_VERIFICATION_STATUS = {
+  NOT_ADDED: "not_added",
+  ADDED: "added",
+  VERIFIED: "verified",
+  NEEDS_UPDATE: "needs_update",
+} as const;
+
+export type PaymentDetailsVerificationStatus =
+  (typeof PAYMENT_DETAILS_VERIFICATION_STATUS)[keyof typeof PAYMENT_DETAILS_VERIFICATION_STATUS];
