@@ -47,6 +47,28 @@ export class Middleware {
     next();
   };
 
+  public adminMiddleware = (
+    req: Request,
+    _res: Response,
+    next: NextFunction,
+  ): void => {
+    if (!req.user) {
+      throw new AppError(
+        ACCESS_MESSAGES.SIGN_IN_REQUIRED,
+        httpStatus.UNAUTHORIZED,
+        { messageCode: ERROR_CODES.SESSION_EXPIRED },
+      );
+    }
+
+    if (!req.user.isAdmin) {
+      throw new AppError(ACCESS_MESSAGES.ADMIN_REQUIRED, httpStatus.FORBIDDEN, {
+        messageCode: ERROR_CODES.FORBIDDEN,
+      });
+    }
+
+    next();
+  };
+
   public jwtDecoder = async (
     req: Request,
     _res: Response,
@@ -132,6 +154,7 @@ export class Middleware {
 }
 
 export const middleware = new Middleware();
-export const { authMiddleware, jwtDecoder, requireRole } = middleware;
+export const { authMiddleware, adminMiddleware, jwtDecoder, requireRole } =
+  middleware;
 
 export default middleware.authMiddleware;

@@ -6,7 +6,7 @@ export const getPublicGalleryPhotos = async () => {
   if (!res.ok) {
     throw new Error(data.message || "Failed to fetch gallery photos.");
   }
-  return data;
+  return data?.data ?? data;
 };
 
 export const createGalleryPhoto = async (photoData: { title: string; imageUrl: string; category?: string }) => {

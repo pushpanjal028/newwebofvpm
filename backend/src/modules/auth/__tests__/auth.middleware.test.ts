@@ -52,6 +52,38 @@ describe("Middleware", () => {
     assert.equal(nextCalled, true);
   });
 
+  it("adminMiddleware throws 403 AppError when user is not admin", () => {
+    const req = createMockRequest({
+      user: {
+        _id: ObjectId("507f1f77bcf86cd799439011"),
+        isAdmin: false,
+      } as IUserDocument,
+    });
+
+    assert.throws(
+      () => middlewareInstance.adminMiddleware(req, mockRes, () => {}),
+      (err: unknown) =>
+        err instanceof AppError &&
+        err.statusCode === httpStatus.FORBIDDEN &&
+        err.messageCode === ERROR_CODES.FORBIDDEN,
+    );
+  });
+
+  it("adminMiddleware calls next() when user is admin", () => {
+    const req = createMockRequest({
+      user: {
+        _id: ObjectId("507f1f77bcf86cd799439011"),
+        isAdmin: true,
+      } as IUserDocument,
+    });
+    let nextCalled = false;
+
+    middlewareInstance.adminMiddleware(req, mockRes, () => {
+      nextCalled = true;
+    });
+    assert.equal(nextCalled, true);
+  });
+
   it("jwtDecoder skips when no token is provided", async () => {
     const req = createMockRequest();
     let nextCalled = false;
