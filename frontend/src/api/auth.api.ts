@@ -22,7 +22,7 @@ export const initRegistration = async () => {
   if (!res.ok) {
     throw new Error(data.message || "Failed to initialize registration");
   }
-  return data;
+  return data?.data ?? data;
 };
 
 export const getPresignedUploadUrl = async (filename: string, fileType: string, attemptId?: string, paymentAttemptId?: string): Promise<{ uploadUrl: string; key: string; publicUrl: string }> => {
@@ -39,7 +39,7 @@ export const getPresignedUploadUrl = async (filename: string, fileType: string, 
   if (!res.ok) {
     throw new Error(data.message || "Failed to generate presigned S3 URL");
   }
-  return data;
+  return data?.data ?? data;
 };
 
 export const cleanupRegistrationAttempt = async (attemptId: string) => {
@@ -52,7 +52,7 @@ export const cleanupRegistrationAttempt = async (attemptId: string) => {
   if (!res.ok) {
     throw new Error(data.message || "Failed to cleanup registration attempt");
   }
-  return data;
+  return { ...(data?.data ?? data), message: data.message };
 };
 
 export const initPayment = async () => {
@@ -64,7 +64,7 @@ export const initPayment = async () => {
   if (!res.ok) {
     throw new Error(data.message || "Failed to initialize payment");
   }
-  return data;
+  return data?.data ?? data;
 };
 
 export const cleanupPaymentAttempt = async (paymentAttemptId: string) => {
@@ -77,7 +77,7 @@ export const cleanupPaymentAttempt = async (paymentAttemptId: string) => {
   if (!res.ok) {
     throw new Error(data.message || "Failed to cleanup payment attempt");
   }
-  return data;
+  return { ...(data?.data ?? data), message: data.message };
 };
 
 export const registerUser = async (registrationData: Record<string, unknown>) => {

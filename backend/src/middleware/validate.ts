@@ -11,3 +11,14 @@ export const validateBody = <T>(schema: ZodType<T>): RequestHandler => {
     next();
   };
 };
+
+/**
+ * Validates `req.query` against a Zod schema without reassigning Express 5's read-only getter.
+ * Any `ZodError` propagates to `globalErrorHandler`.
+ */
+export const validateQuery = <T>(schema: ZodType<T>): RequestHandler => {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    schema.parse(req.query ?? {});
+    next();
+  };
+};

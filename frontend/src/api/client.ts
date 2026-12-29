@@ -92,6 +92,7 @@ export const fetchSecureDocumentUrl = async (key: string) => {
 
   if (!parsedKey.startsWith("temp/")) return getUploadUrl(key.startsWith("s3://") ? parsedKey : key);
   
-  const data = await fetchWithAuth(`/uploads/document-url?key=${encodeURIComponent(parsedKey)}`);
-  return data.signedUrl;
+  const res = await fetchWithAuth(`/uploads/document-url?key=${encodeURIComponent(parsedKey)}`);
+  const payload = res?.data ?? res;
+  return payload.signedUrl;
 };
