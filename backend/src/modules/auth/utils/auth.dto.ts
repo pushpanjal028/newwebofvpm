@@ -1,10 +1,14 @@
 import type { IMemberCard } from "@/db/models/member-card";
 import type { IUser, IUserDocument } from "@/db/models/user";
+import { USER_TYPE, type UserType } from "@/enums/common.enum";
 import type {
   AuthUserDTO,
   GoogleProfileDTO,
   UpdatedProfileUserDTO,
 } from "@/modules/auth/utils/auth.types";
+
+const getUserType = (isAdmin: boolean): UserType =>
+  isAdmin ? USER_TYPE.ADMIN : USER_TYPE.MEMBER;
 
 export const toAuthUserDTO = (
   user: IUserDocument,
@@ -14,6 +18,7 @@ export const toAuthUserDTO = (
   name: user.name,
   email: user.email,
   isAdmin: user.isAdmin,
+  userType: getUserType(user.isAdmin),
   membershipId: user.membershipId,
   paymentStatus: user.paymentStatus,
   approvalStatus: user.approvalStatus,
@@ -28,6 +33,7 @@ export const toUpdatedProfileUserDTO = (
   name: user.name,
   email: user.email,
   isAdmin: user.isAdmin,
+  userType: getUserType(user.isAdmin),
   phone: user.phone,
   organization: user.organization,
   state: user.state,
@@ -50,15 +56,23 @@ export const toProfileDTO = (
   memberCard?: IMemberCard | null,
 ): Omit<IUser, "password"> & {
   _id: unknown;
+  id: string;
+  userType: UserType;
   memberCard?: IMemberCard;
 } => {
+  const base = {
+    ...user,
+    id: String(user._id),
+    userType: getUserType(Boolean(user.isAdmin)),
+  };
+
   if (memberCard) {
     return {
-      ...user,
+      ...base,
       memberCard,
     };
   }
-  return user;
+  return base;
 };
 
 export const toGoogleProfileDTO = (

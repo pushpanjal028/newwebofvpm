@@ -11,7 +11,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   getAdminStats, getAdminMembers, getAdminAuditLogs,
   updateMemberDetails, deleteMember, verifyPayment, verifyMembership,
-  getUploadUrl, clearAuth,
+  getUploadUrl,
   getPublicGalleryPhotos, createGalleryPhoto, deleteGalleryPhoto,
   getPresignedUploadUrl, uploadFileToS3,
   getAdminCashbacks, fetchSecureDocumentUrl,
@@ -21,6 +21,9 @@ import {
 } from "@/api";
 import ProtectedImage from "@/components/common/ProtectedImage";
 import { routes } from "@/config/routes";
+import { useCurrentUser } from "@/hooks/use-current-user";
+import { useSignOut } from "@/hooks/use-sign-out";
+import { USER_TYPE } from "@/lib/constants/cookies";
 import { getErrorMessage } from "@/lib/utils/cn";
 import { CashbackManagement } from "./CashbackManagement";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, BarChart, Bar } from "recharts";
@@ -108,25 +111,22 @@ export default function AdminDashboard() {
 
 
   // Authentication check
+  const { data: currentUserData, isLoading: authLoading, isError: authError } = useCurrentUser();
+  const { signOut } = useSignOut(routes.auth.login);
   const [currentAdmin, setCurrentAdmin] = useState<AdminSessionUser | null>(null);
 
   useEffect(() => {
-    const token = localStorage.getItem("vpm_token");
-    const user = localStorage.getItem("vpm_user");
-    if (!token || !user) {
+    if (authLoading) return;
+    if (authError || !currentUserData) {
       router.push(routes.auth.login);
       return;
     }
-    try {
-      const parsed = JSON.parse(user);
-      if (!parsed.isAdmin) {
-        router.push(routes.auth.login);
-      }
-      setCurrentAdmin(parsed);
-    } catch {
+    if (!currentUserData.isAdmin && currentUserData.userType !== USER_TYPE.ADMIN) {
       router.push(routes.auth.login);
+      return;
     }
-  }, [router]);
+    setCurrentAdmin(currentUserData);
+  }, [authError, authLoading, currentUserData, router]);
 
   // Tabs: "members", "logs", "gallery", "cashbacks", "admins", or "analytics"
   const [activeTab, setActiveTab] = useState<"members" | "logs" | "gallery" | "cashbacks" | "admins" | "analytics">("analytics");
@@ -589,8 +589,7 @@ export default function AdminDashboard() {
 
   // Logout handler
   const handleLogout = () => {
-    clearAuth();
-    router.push(routes.auth.login);
+    void signOut();
   };
 
   // Verify Payment Status Action

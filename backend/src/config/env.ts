@@ -33,6 +33,7 @@ const envSchema = z.object({
 
   // Auth & Security
   JWT_SECRET: z.string().min(1, "JWT_SECRET is required"),
+  COOKIE_DOMAIN_NAME: z.string().optional(),
   GOOGLE_CLIENT_ID: z.string().optional(),
   WORKOS_API_KEY: z.string().optional(),
   WORKOS_CLIENT_ID: z.string().optional(),

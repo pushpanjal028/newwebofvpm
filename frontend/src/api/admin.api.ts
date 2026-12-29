@@ -1,4 +1,5 @@
-import { BASE_URL, fetchWithAuth } from "./client";
+import { apiClient } from "@/lib/api";
+import { fetchWithAuth } from "./client";
 
 export const getAdminStats = async () => {
   const res = await fetchWithAuth("/admin/stats");
@@ -98,17 +99,12 @@ export const updateCashbackStatus = async (
 };
 
 export const bulkPrintCards = async (userIds: string[]) => {
-  const token = localStorage.getItem("vpm_token");
-  const response = await fetch(`${BASE_URL}/admin/bulk-print`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`
-    },
-    body: JSON.stringify({ userIds })
-  });
-  if (!response.ok) throw new Error("Failed to generate bulk PDF");
-  return await response.blob();
+  const response = await apiClient.post(
+    "/admin/bulk-print",
+    { userIds },
+    { responseType: "blob" },
+  );
+  return response.data as Blob;
 };
 
 

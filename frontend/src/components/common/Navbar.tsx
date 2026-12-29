@@ -3,14 +3,16 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown, Globe, LogOut, Menu, X } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
-import { clearAuth } from "@/api/client";
 import Logo from "@/assets/logo perfect.png";
 import ProtectedImage from "@/components/common/ProtectedImage";
 import { routes } from "@/config/routes";
-import { AUTH_EVENTS, AUTH_STORAGE_KEYS } from "@/lib/constants/auth";
+import { useCurrentUser } from "@/hooks/use-current-user";
+import { useSignOut } from "@/hooks/use-sign-out";
+import { AUTH_EVENTS } from "@/lib/constants/auth";
+import { getUserCookies } from "@/lib/utils/cookies";
 import { cn, resolveAssetSrc } from "@/lib/utils/cn";
 
 interface NavbarUserProfile {
@@ -48,43 +50,33 @@ const NAV_LINKS = [
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [userProfile, setUserProfile] = useState<NavbarUserProfile | null>(
-    null,
-  );
+  const [hasSessionCookie, setHasSessionCookie] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
   const pathname = usePathname();
-  const router = useRouter();
+  const { signOut } = useSignOut(routes.home);
 
-  const checkLoginStatus = useCallback(() => {
-    const token = localStorage.getItem(AUTH_STORAGE_KEYS.TOKEN);
-    const user = localStorage.getItem(AUTH_STORAGE_KEYS.USER);
-
-    if (!token || !user) {
-      setIsLoggedIn(false);
-      setUserProfile(null);
-      return;
-    }
-
-    try {
-      setIsLoggedIn(true);
-      setUserProfile(JSON.parse(user) as NavbarUserProfile);
-    } catch {
-      setIsLoggedIn(false);
-      setUserProfile(null);
-    }
+  const checkSessionCookie = useCallback(() => {
+    const { userId } = getUserCookies();
+    setHasSessionCookie(Boolean(userId));
   }, []);
 
+  const currentUser = useCurrentUser({ enabled: hasSessionCookie });
+  const userProfile =
+    hasSessionCookie && currentUser.data
+      ? (currentUser.data as NavbarUserProfile)
+      : null;
+  const isLoggedIn = Boolean(hasSessionCookie && userProfile);
+
   useEffect(() => {
-    checkLoginStatus();
+    checkSessionCookie();
     setIsOpen(false);
     setIsDropdownOpen(false);
 
-    window.addEventListener(AUTH_EVENTS.STORAGE, checkLoginStatus);
+    window.addEventListener(AUTH_EVENTS.STORAGE, checkSessionCookie);
     return () =>
-      window.removeEventListener(AUTH_EVENTS.STORAGE, checkLoginStatus);
-  }, [pathname, checkLoginStatus]);
+      window.removeEventListener(AUTH_EVENTS.STORAGE, checkSessionCookie);
+  }, [pathname, checkSessionCookie]);
 
   // Force Light Mode
   useEffect(() => {
@@ -135,12 +127,9 @@ export default function Navbar() {
   }, []);
 
   const handleLogout = () => {
-    clearAuth();
-    window.dispatchEvent(new Event(AUTH_EVENTS.STORAGE));
-    setIsLoggedIn(false);
-    setUserProfile(null);
+    setHasSessionCookie(false);
     setIsDropdownOpen(false);
-    router.push(routes.home);
+    void signOut();
   };
 
   const isActive = (path: string) => pathname === path;

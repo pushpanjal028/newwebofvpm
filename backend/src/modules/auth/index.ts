@@ -115,6 +115,10 @@ export class AuthRouter {
       controller.googleAuth,
     );
 
+    this.router.post("/refresh-token", controller.refreshToken);
+
+    this.router.post("/logout", controller.logout);
+
     // Protected routes
     this.router.get(
       "/me",

@@ -5,6 +5,7 @@ import { ERROR_CODES } from "@/constants/error-codes";
 import { OTP } from "@/db/models/otp";
 import { User } from "@/db/models/user";
 import { AppError } from "@/helpers/app-error";
+import { sessionHelper } from "@/modules/auth/helpers/session.helper";
 import { tokenHelper } from "@/modules/auth/helpers/token.helper";
 import {
   AUTH_CONFIG,
@@ -16,6 +17,7 @@ import {
 } from "@/modules/auth/utils/auth.template";
 import type {
   ChangePasswordBody,
+  LoginResult,
   ResetPasswordWithOtpBody,
 } from "@/modules/auth/utils/auth.types";
 import { emailProvider } from "@/providers/email";
@@ -24,7 +26,7 @@ export const passwordHelper = {
   async changePassword(
     userId: string,
     { oldPassword, newPassword }: ChangePasswordBody,
-  ): Promise<void> {
+  ): Promise<LoginResult> {
     const user = await User.findById(userId);
     if (!user) {
       throw new AppError(
@@ -55,7 +57,11 @@ export const passwordHelper = {
       newPassword,
       AUTH_CONFIG.BCRYPT_SALT_ROUNDS,
     );
+    user.passwordVersion = (user.passwordVersion ?? 0) + 1;
     await user.save();
+
+    await sessionHelper.revokeUserSessions(userId);
+    return sessionHelper.createSession(user);
   },
 
   async sendForgotPasswordOtp(email: string): Promise<void> {
@@ -107,8 +113,10 @@ export const passwordHelper = {
       newPassword,
       AUTH_CONFIG.BCRYPT_SALT_ROUNDS,
     );
+    user.passwordVersion = (user.passwordVersion ?? 0) + 1;
     await user.save();
 
+    await sessionHelper.revokeUserSessions(user._id.toString());
     await OTP.deleteMany({ email });
 
     try {

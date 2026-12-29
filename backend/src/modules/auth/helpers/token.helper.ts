@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
 import httpStatus from "http-status";
+import { RefreshToken } from "@/db/models/refresh-token";
 import { AppError } from "@/helpers/app-error";
+import { ObjectId } from "@/helpers/common";
 import { jwtHelper } from "@/helpers/jwt";
 import {
   AUTH_CONFIG,
@@ -15,6 +17,28 @@ import type {
 export const tokenHelper = {
   signAuthToken(payload: AuthTokenPayload): string {
     return jwtHelper.signToken(payload, AUTH_CONFIG.JWT_EXPIRES_IN);
+  },
+
+  async createRefreshToken(
+    userId: string,
+    passwordVersion: number,
+    expiresInDays: number = AUTH_CONFIG.REFRESH_TOKEN_EXPIRES_DAYS,
+  ): Promise<string> {
+    const token = crypto
+      .randomBytes(AUTH_CONFIG.REFRESH_TOKEN_BYTES)
+      .toString("hex");
+
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + expiresInDays);
+
+    await RefreshToken.create({
+      userId: ObjectId(userId),
+      token,
+      expiresAt,
+      passwordVersion,
+    });
+
+    return token;
   },
 
   signGoogleRegistrationToken(

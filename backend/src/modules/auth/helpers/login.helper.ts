@@ -101,11 +101,12 @@ export const loginHelper = {
       };
     }
 
-    const session = sessionHelper.createSession(user);
+    const session = await sessionHelper.createSession(user);
 
     return {
       isNewUser: false,
       token: session.token,
+      refreshToken: session.refreshToken,
       user: session.user,
     };
   },

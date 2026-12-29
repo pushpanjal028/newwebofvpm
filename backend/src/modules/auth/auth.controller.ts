@@ -1,8 +1,10 @@
 import type { Request } from "express";
 import httpStatus from "http-status";
+import { COOKIE_NAME } from "@/constants/cookies";
 import { ERROR_CODES } from "@/constants/error-codes";
 import { SuccessResponse } from "@/helpers/api-response";
 import { AppError } from "@/helpers/app-error";
+import { cookieHelper } from "@/helpers/cookie";
 import { authHelper } from "@/modules/auth/helpers/auth.helper";
 import { AUTH_RESPONSE_MESSAGES } from "@/modules/auth/utils/auth.constant";
 import {
@@ -84,13 +86,13 @@ export class AuthController {
   public login: TAuthController["login"] = async (req, res) => {
     const { email, password } = req.body;
 
-    const { token, user } = await authHelper.login({ email, password });
+    const session = await authHelper.login({ email, password });
+    cookieHelper.setAuthCookies(res, session);
 
     return SuccessResponse(res, httpStatus.OK, {
       message: AUTH_RESPONSE_MESSAGES.LOGIN_SUCCESS,
       data: {
-        token,
-        user: toAuthUserDTO(user),
+        user: toAuthUserDTO(session.user),
       },
     });
   };
@@ -109,12 +111,55 @@ export class AuthController {
       });
     }
 
+    cookieHelper.setAuthCookies(res, {
+      token: result.token,
+      refreshToken: result.refreshToken,
+      user: result.user,
+    });
+
     return SuccessResponse(res, httpStatus.OK, {
       message: AUTH_RESPONSE_MESSAGES.GOOGLE_LOGIN_SUCCESS,
       data: {
-        token: result.token,
+        isNewUser: false,
         user: toAuthUserDTO(result.user, { includePhoto: true }),
       },
+    });
+  };
+
+  public refreshToken: TAuthController["refreshToken"] = async (req, res) => {
+    const requestWithCookies = req as Request & {
+      cookies?: Record<string, string | undefined>;
+    };
+    const token = requestWithCookies.cookies?.[COOKIE_NAME.REFRESH_TOKEN];
+
+    try {
+      const session = await authHelper.refreshSession(token);
+      cookieHelper.setAuthCookies(res, session);
+
+      return SuccessResponse(res, httpStatus.OK, {
+        message: AUTH_RESPONSE_MESSAGES.REFRESH_SUCCESS,
+        data: {
+          user: toAuthUserDTO(session.user),
+        },
+      });
+    } catch (error) {
+      cookieHelper.clearAuthCookies(res);
+      throw error;
+    }
+  };
+
+  public logout: TAuthController["logout"] = async (req, res) => {
+    const requestWithCookies = req as Request & {
+      cookies?: Record<string, string | undefined>;
+    };
+    const refreshToken =
+      requestWithCookies.cookies?.[COOKIE_NAME.REFRESH_TOKEN];
+
+    await authHelper.logoutSession(refreshToken);
+    cookieHelper.clearAuthCookies(res);
+
+    return SuccessResponse(res, httpStatus.OK, {
+      message: AUTH_RESPONSE_MESSAGES.LOGOUT_SUCCESS,
     });
   };
 
@@ -148,7 +193,8 @@ export class AuthController {
   ) => {
     const userId = getAuthenticatedUserId(req);
 
-    await authHelper.changePassword(userId, req.body);
+    const session = await authHelper.changePassword(userId, req.body);
+    cookieHelper.setAuthCookies(res, session);
 
     return SuccessResponse(res, httpStatus.OK, {
       message: AUTH_RESPONSE_MESSAGES.PASSWORD_UPDATED,
@@ -190,6 +236,7 @@ export class AuthController {
     const userId = getAuthenticatedUserId(req);
 
     await authHelper.deleteProfile(userId);
+    cookieHelper.clearAuthCookies(res);
 
     return SuccessResponse(res, httpStatus.OK, {
       message: AUTH_RESPONSE_MESSAGES.PROFILE_DELETED,

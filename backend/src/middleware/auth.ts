@@ -15,6 +15,13 @@ function skipRefreshRoutes(req: Request): boolean {
 }
 
 function extractToken(req: Request): string | undefined {
+  const requestWithCookies = req as Request & {
+    cookies?: { token?: string };
+  };
+  if (requestWithCookies.cookies?.token) {
+    return requestWithCookies.cookies.token;
+  }
+
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith("Bearer ")) {
     const bearerToken = authHeader.split(" ")[1];
@@ -23,10 +30,7 @@ function extractToken(req: Request): string | undefined {
     }
   }
 
-  const requestWithCookies = req as Request & {
-    cookies?: { token?: string };
-  };
-  return requestWithCookies.cookies?.token;
+  return undefined;
 }
 
 export class Middleware {

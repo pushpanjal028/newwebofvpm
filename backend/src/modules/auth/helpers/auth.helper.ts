@@ -2,15 +2,18 @@ import { accountHelper } from "@/modules/auth/helpers/account.helper";
 import { loginHelper } from "@/modules/auth/helpers/login.helper";
 import { onboardingHelper } from "@/modules/auth/helpers/onboarding.helper";
 import { passwordHelper } from "@/modules/auth/helpers/password.helper";
+import { sessionHelper } from "@/modules/auth/helpers/session.helper";
 
 /**
  * Auth module front-door helper.
  * Controllers must import only `authHelper` from `helpers/auth.helper`.
  */
 export const authHelper = {
-  // Login & OAuth
+  // Login, OAuth & Session
   login: loginHelper.loginWithPassword.bind(loginHelper),
   googleAuth: loginHelper.authenticateWithGoogle.bind(loginHelper),
+  refreshSession: sessionHelper.refreshSession.bind(sessionHelper),
+  logoutSession: sessionHelper.logoutSession.bind(sessionHelper),
 
   // Registration & Email Verification
   sendOtp: onboardingHelper.sendRegistrationOtp.bind(onboardingHelper),

@@ -53,6 +53,7 @@ export interface IUser {
   isAdmin: boolean;
   adminRole?: AdminRole;
   accountStatus: AccountStatus;
+  passwordVersion: number;
 
   // Referral System
   coordinatorCode?: string;
@@ -132,6 +133,7 @@ const userSchema = new mongoose.Schema<IUserDocument>(
       enum: Object.values(ACCOUNT_STATUS),
       default: ACCOUNT_STATUS.ACTIVE,
     },
+    passwordVersion: { type: Number, default: 0 },
 
     // Referral System
     coordinatorCode: { type: String, unique: true, sparse: true },

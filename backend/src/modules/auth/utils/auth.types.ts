@@ -2,7 +2,11 @@ import type { RequestHandler } from "express";
 import type { ParamsDictionary } from "express-serve-static-core";
 import type { IMemberCard } from "@/db/models/member-card";
 import type { IUserDocument } from "@/db/models/user";
-import type { ApprovalStatus, PaymentStatus } from "@/enums/common.enum";
+import type {
+  ApprovalStatus,
+  PaymentStatus,
+  UserType,
+} from "@/enums/common.enum";
 
 export interface SendOtpBody {
   email: string;
@@ -94,7 +98,10 @@ export interface GoogleAuthBody {
 
 export interface AuthTokenPayload {
   id: string;
+  _id: string;
+  email: string;
   isAdmin: boolean;
+  role: UserType;
 }
 
 export interface GoogleRegistrationTokenPayload {
@@ -111,6 +118,7 @@ export interface AuthUserDTO {
   name: string;
   email: string;
   isAdmin: boolean;
+  userType: UserType;
   membershipId?: string;
   paymentStatus: PaymentStatus;
   approvalStatus: ApprovalStatus;
@@ -123,6 +131,7 @@ export interface UpdatedProfileUserDTO {
   name: string;
   email: string;
   isAdmin: boolean;
+  userType: UserType;
   phone?: string;
   organization?: string;
   state?: string;
@@ -148,6 +157,7 @@ export interface GoogleProfileDTO {
 
 export interface LoginResult {
   token: string;
+  refreshToken: string;
   user: IUserDocument;
 }
 
@@ -160,6 +170,7 @@ export type GoogleAuthResult =
   | {
       isNewUser: false;
       token: string;
+      refreshToken: string;
       user: IUserDocument;
     };
 
@@ -188,4 +199,6 @@ export interface TAuthController {
   forgotPasswordSendOtp: TypedHandler<ForgotPasswordSendOtpBody>;
   resetPasswordWithOtp: TypedHandler<ResetPasswordWithOtpBody>;
   googleAuth: TypedHandler<GoogleAuthBody>;
+  refreshToken: RequestHandler;
+  logout: RequestHandler;
 }

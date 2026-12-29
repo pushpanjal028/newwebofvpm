@@ -1,6 +1,8 @@
-import { resolveApiBaseUrl } from "@/lib/api";
+import { apiClient, resolveApiBaseUrl } from "@/lib/api";
 import { AUTH_STORAGE_KEYS } from "@/lib/constants/auth";
 import { isClient } from "@/lib/utils/cn";
+import { clearCookies } from "@/lib/utils/cookies";
+import { getErrorMessage } from "@/lib/utils/get-error-message";
 
 export const BASE_URL = resolveApiBaseUrl();
 
@@ -21,29 +23,33 @@ export const setStoredUser = (user: Record<string, unknown>) => {
   if (isClient()) localStorage.setItem(USER_KEY, JSON.stringify(user));
 };
 export const clearAuth = () => {
+  clearCookies();
   if (!isClient()) return;
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
 };
 
 export const fetchWithAuth = async (endpoint: string, options: RequestInit = {}) => {
-  const token = getAuthToken();
-  const headers = new Headers(options.headers || {});
+  try {
+    const normalizedHeaders: Record<string, string> = {};
+    if (options.headers instanceof Headers) {
+      options.headers.forEach((value, key) => {
+        normalizedHeaders[key] = value;
+      });
+    } else if (options.headers && !Array.isArray(options.headers)) {
+      Object.assign(normalizedHeaders, options.headers);
+    }
 
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
+    const response = await apiClient.request({
+      url: endpoint,
+      method: options.method ?? "GET",
+      headers: normalizedHeaders,
+      data: options.body,
+    });
+    return response.data;
+  } catch (error) {
+    throw new Error(getErrorMessage(error, "Something went wrong"));
   }
-
-  const response = await fetch(`${BASE_URL}${endpoint}`, {
-    ...options,
-    headers,
-  });
-
-  const data = await response.json();
-  if (!response.ok) {
-    throw new Error(data.message || "Something went wrong");
-  }
-  return data;
 };
 
 export const extractS3Key = (url: string) => {

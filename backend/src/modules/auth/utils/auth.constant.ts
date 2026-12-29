@@ -8,6 +8,10 @@ export const AUTH_RESPONSE_MESSAGES = {
   LOGIN_SUCCESS: "Login successful",
   GOOGLE_LOGIN_SUCCESS: "Google Login successful",
   GOOGLE_NEW_USER: "Google authentication verified for new registration.",
+  REFRESH_SUCCESS: "Session refreshed successfully",
+  LOGOUT_SUCCESS: "Logged out successfully",
+  SESSION_REFRESH_FAILED:
+    "Session expired or invalid. Please sign in again.",
   CONTACT_SENT: "Message sent successfully!",
   PROFILE_FETCHED: "Profile fetched successfully.",
   PROFILE_UPDATED: "Profile updated successfully",
@@ -58,7 +62,9 @@ export const AUTH_RESPONSE_MESSAGES = {
 } as const;
 
 export const AUTH_CONFIG = {
-  JWT_EXPIRES_IN: "7d",
+  JWT_EXPIRES_IN: "15m",
+  REFRESH_TOKEN_EXPIRES_DAYS: 7,
+  REFRESH_TOKEN_BYTES: 40,
   GOOGLE_REGISTRATION_EXPIRES_IN: "15m",
   EMAIL_VERIFICATION_TTL_MS: 24 * 60 * 60 * 1000,
   BCRYPT_SALT_ROUNDS: 10,

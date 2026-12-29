@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { clearAuth } from "@/api/client";
 import { apiClient } from "@/lib/api";
-import { AUTH_EVENTS, AUTH_STORAGE_KEYS } from "@/lib/constants/auth";
+import { AUTH_EVENTS } from "@/lib/constants/auth";
 import { CURRENT_USER_QUERY_KEY } from "@/lib/constants/query-keys";
+import { clearCookies } from "@/lib/utils/cookies";
 import { isClient } from "@/lib/utils/is-client";
 import {
 	API_CHANGE_PASSWORD_URL,
@@ -21,21 +21,15 @@ import type {
 	UpdateProfileRequest,
 } from "@/module/profile/types";
 import { PROFILE_QUERY_KEY } from "@/module/profile/utils/constants";
+import { useMenuStore } from "@/stores/menu-store";
 import type { ApiError } from "@/types/api-response";
-
-function syncStoredUser(user: ProfileData) {
-	if (!isClient()) return;
-	localStorage.setItem(AUTH_STORAGE_KEYS.USER, JSON.stringify(user));
-}
 
 export const useProfileQuery = () => {
 	return useQuery<ProfileData, ApiError>({
 		queryKey: PROFILE_QUERY_KEY,
 		queryFn: async () => {
 			const response = await apiClient.get<TProfileResponse>(API_PROFILE_URL);
-			const user = response.data.data;
-			syncStoredUser(user);
-			return user;
+			return response.data.data;
 		},
 	});
 };
@@ -46,9 +40,7 @@ export const useUpdateProfileMutation = () => {
 	return useMutation<ProfileData, ApiError, UpdateProfileRequest>({
 		mutationFn: async (body) => {
 			const response = await apiClient.put<TUpdateProfileResponse>(API_UPDATE_PROFILE_URL, body);
-			const user = response.data.data.user;
-			syncStoredUser(user);
-			return user;
+			return response.data.data.user;
 		},
 		onSuccess: (updatedUser) => {
 			queryClient.setQueryData<ProfileData>(PROFILE_QUERY_KEY, (prev) =>
@@ -73,6 +65,7 @@ export const useChangePasswordMutation = () => {
 
 export const useDeleteProfileMutation = () => {
 	const queryClient = useQueryClient();
+	const resetMenu = useMenuStore((state) => state.resetMenu);
 
 	return useMutation<TDeleteProfileResponse["data"], ApiError, void>({
 		mutationFn: async () => {
@@ -80,10 +73,11 @@ export const useDeleteProfileMutation = () => {
 			return response.data.data;
 		},
 		onSuccess: () => {
-			clearAuth();
+			clearCookies();
 			if (isClient()) {
 				window.dispatchEvent(new Event(AUTH_EVENTS.STORAGE));
 			}
+			resetMenu();
 			queryClient.clear();
 		},
 	});

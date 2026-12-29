@@ -5,6 +5,7 @@ import { MemberCard } from "@/db/models/member-card";
 import { User, type IUserDocument } from "@/db/models/user";
 import { PAYMENT_STATUS } from "@/enums/common.enum";
 import { AppError } from "@/helpers/app-error";
+import { sessionHelper } from "@/modules/auth/helpers/session.helper";
 import { AUTH_RESPONSE_MESSAGES } from "@/modules/auth/utils/auth.constant";
 import { toProfileDTO } from "@/modules/auth/utils/auth.dto";
 import { buildContactFormEmail } from "@/modules/auth/utils/auth.template";
@@ -103,6 +104,8 @@ export const accountHelper = {
         ERROR_CODES.NOT_FOUND,
       );
     }
+
+    await sessionHelper.revokeUserSessions(userId);
   },
 
   async submitContactForm({

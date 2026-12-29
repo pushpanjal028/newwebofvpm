@@ -1,5 +1,5 @@
-import Login from "@/features/auth/Login";
+import SignInForm from "@/module/auth/templates/sign-in-form";
 
 export default function LoginPage() {
-  return <Login />;
+  return <SignInForm />;
 }

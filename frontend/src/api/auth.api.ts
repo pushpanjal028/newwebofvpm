@@ -1,4 +1,4 @@
-import { BASE_URL, fetchWithAuth, setAuthToken, setStoredUser } from "./client";
+import { BASE_URL, fetchWithAuth } from "./client";
 
 export const sendOtp = async (email: string) => {
   const res = await fetch(`${BASE_URL}/auth/send-otp`, {
@@ -143,10 +143,6 @@ export const loginUser = async (credentials: Record<string, unknown>) => {
     body: JSON.stringify(credentials),
   });
   const payload = res?.data ?? res;
-  if (payload.token) {
-    setAuthToken(payload.token);
-    setStoredUser(payload.user);
-  }
   return { ...payload, message: res.message };
 };
 
@@ -214,19 +210,11 @@ export const resetPasswordWithOtp = async (resetData: { email: string; otp: stri
 };
 
 export const googleLogin = async (token: string) => {
-  const res = await fetch(`${BASE_URL}/auth/google`, {
+  const data = await fetchWithAuth("/auth/google", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ token }),
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.message || "Google authentication failed");
-  }
   const payload = data?.data ?? data;
-  if (payload.token) {
-    setAuthToken(payload.token);
-    setStoredUser(payload.user);
-  }
   return { ...payload, success: data.success, message: data.message };
 };

@@ -11,6 +11,7 @@ import { escapeRegExp } from "@/helpers/common";
 import { auditHelper } from "@/modules/admin/helpers/audit.helper";
 import { cardStorageHelper } from "@/modules/admin/helpers/card-storage.helper";
 import { processReferralEligibilityHook } from "@/modules/admin/helpers/referral-hook.helper";
+import { sessionHelper } from "@/modules/auth/helpers/session.helper";
 import {
   ADMIN_CONFIG,
   ADMIN_RESPONSE_MESSAGES,
@@ -486,7 +487,10 @@ export const memberAdminHelper = {
       .toString("hex");
     const salt = await bcrypt.genSalt(ADMIN_CONFIG.BCRYPT_SALT_ROUNDS);
     user.password = await bcrypt.hash(newPassword, salt);
+    user.passwordVersion = (user.passwordVersion ?? 0) + 1;
     await user.save();
+
+    await sessionHelper.revokeUserSessions(id);
 
     await auditHelper.logAdminAction(adminUser, "PASSWORD_RESET", user._id, {});
 
@@ -564,6 +568,9 @@ export const memberAdminHelper = {
     const newValue = { accountStatus: user.accountStatus };
 
     await user.save();
+    if (status !== ACCOUNT_STATUS.ACTIVE) {
+      await sessionHelper.revokeUserSessions(id);
+    }
     await auditHelper.logAdminAction(
       adminUser,
       `ACCOUNT_STATUS_${status.toUpperCase()}`,

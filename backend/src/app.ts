@@ -1,5 +1,6 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import cookieParser from "cookie-parser";
 import cors from "cors";
 import express, { type Application } from "express";
 import httpStatus from "http-status";
@@ -22,6 +23,8 @@ export const createApp = (): Application => {
   app.set("trust proxy", 1);
 
   app.use(cors(corsOptions));
+
+  app.use(cookieParser());
 
   app.use(express.json());
 

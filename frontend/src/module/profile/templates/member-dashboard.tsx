@@ -25,7 +25,6 @@ import {
 } from "lucide-react";
 
 import {
-	clearAuth,
 	fetchSecureDocumentUrl,
 	getPresignedUploadUrl,
 	getUploadUrl,
@@ -35,9 +34,8 @@ import ProtectedImage from "@/components/common/ProtectedImage";
 import { routes } from "@/config/routes";
 import { PaymentDetailsForm } from "@/features/dashboard/PaymentDetailsForm";
 import { ReferAndEarn } from "@/features/dashboard/ReferAndEarn";
-import { AUTH_EVENTS } from "@/lib/constants/auth";
+import { useSignOut } from "@/hooks/use-sign-out";
 import { getErrorMessage } from "@/lib/utils/get-error-message";
-import { isClient } from "@/lib/utils/is-client";
 import {
 	useChangePasswordMutation,
 	useDeleteProfileMutation,
@@ -69,6 +67,7 @@ export default function MemberDashboard() {
 	const deleteProfile = useDeleteProfileMutation();
 
 	const profile = profileQuery.data ?? null;
+	const { signOut } = useSignOut(routes.auth.login);
 
 	const [isUploading, setIsUploading] = useState(false);
 	const [error, setError] = useState("");
@@ -107,11 +106,7 @@ export default function MemberDashboard() {
 	const actionLoading = isUploading || updateProfile.isPending || changePassword.isPending;
 
 	const handleLogout = () => {
-		clearAuth();
-		if (isClient()) {
-			window.dispatchEvent(new Event(AUTH_EVENTS.STORAGE));
-		}
-		router.push(routes.auth.login);
+		void signOut();
 	};
 
 	useEffect(() => {

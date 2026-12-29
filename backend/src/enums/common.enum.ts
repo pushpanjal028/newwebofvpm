@@ -45,6 +45,13 @@ export const ADMIN_ROLE = {
 
 export type AdminRole = (typeof ADMIN_ROLE)[keyof typeof ADMIN_ROLE];
 
+export const USER_TYPE = {
+  ADMIN: "admin",
+  MEMBER: "member",
+} as const;
+
+export type UserType = (typeof USER_TYPE)[keyof typeof USER_TYPE];
+
 export const ACCOUNT_STATUS = {
   ACTIVE: "active",
   DEACTIVATED: "deactivated",

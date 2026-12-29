@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { AlertCircle, Loader2, ArrowLeft, Calendar, Download } from "lucide-react";
 import { getPublicVerification, getUploadUrl } from "@/api";
 import { routes } from "@/config/routes";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { getErrorMessage } from "@/lib/utils/cn";
 
 interface MemberDetails {
@@ -28,26 +29,19 @@ export default function IdCard() {
   const router = useRouter();
   const params = useParams<{ membershipId: string }>();
   const membershipId = params?.membershipId;
+  const { data: currentUserData, isLoading: userLoading, isError: userError } = useCurrentUser();
   const [member, setMember] = useState<MemberDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    // Check authorization: only allow admin or own card owner
-    const userStr = localStorage.getItem("vpm_user");
-    if (userStr) {
-      try {
-        const user = JSON.parse(userStr);
-        if (!user.isAdmin && user.membershipId !== membershipId) {
-          router.push(routes.account.dashboard);
-          return;
-        }
-      } catch {
-        router.push(routes.auth.login);
-        return;
-      }
-    } else {
+    if (userLoading) return;
+    if (userError || !currentUserData) {
       router.push(routes.auth.login);
+      return;
+    }
+    if (!currentUserData.isAdmin && currentUserData.membershipId !== membershipId) {
+      router.push(routes.account.dashboard);
       return;
     }
 
@@ -66,7 +60,7 @@ export default function IdCard() {
       }
     };
     fetchMemberCard();
-  }, [membershipId, router]);
+  }, [currentUserData, membershipId, router, userError, userLoading]);
 
   return (
     <div className="py-24 bg-slate-100 dark:bg-[#030712] min-h-screen text-slate-800 flex items-center justify-center print:bg-white print:py-0 print:min-h-0 relative overflow-hidden">
